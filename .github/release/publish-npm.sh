@@ -9,9 +9,10 @@ shift
 targets="linux-arm64 linux-x64 linux-x64-baseline linux-arm64-musl linux-x64-musl linux-x64-baseline-musl darwin-arm64 darwin-x64 darwin-x64-baseline windows-arm64 windows-x64 windows-x64-baseline"
 expected="@opencode/cli"
 for target in $targets; do expected="$expected @opencode/cli-$target"; done
-for lib in schema codemode theme ai util protocol client plugin plugin-browser core simulation server sdk ui; do expected="$expected @opencode/$lib"; done
+for lib in schema codemode theme util protocol client plugin plugin-browser core simulation server sdk ui; do expected="$expected @opencode/$lib"; done
 if [ "$OPENCODE_CHANNEL" != latest ]; then
-  expected="$expected @opencode/cli-node"
+  # Preview channels still publish @opencode/ai at 0.0.0-<channel>-<run>; stable releases use release-ai.yml.
+  expected="$expected @opencode/ai @opencode/cli-node"
   for target in linux-arm64 linux-x64 darwin-arm64 windows-arm64 windows-x64; do expected="$expected @opencode/cli-node-$target"; done
 fi
 
@@ -95,6 +96,23 @@ cat "$packages" "$wrappers"
 printf 'registry=https://registry.npmjs.org/\n' > "$RUNNER_TEMP/npmrc"
 export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
 cd "$(mktemp -d)"
+# On latest, @opencode/ai is published separately by release-ai.yml; ensure every referenced version exists on npm.
+if [ "$OPENCODE_CHANNEL" = latest ]; then
+  checked_ai=" "
+  while IFS=$'\t' read -r name file; do
+    ai_dep=$(tar -xzOf "$file" package/package.json | jq -r '.dependencies["@opencode/ai"] // empty')
+    [ -n "$ai_dep" ] || continue
+    [[ "$ai_dep" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] ||
+      die "$name references unresolved @opencode/ai version: $ai_dep"
+    case "$checked_ai" in *" $ai_dep "*) continue ;; esac
+    checked_ai+="$ai_dep "
+    if ! dry_run; then
+      [ "$(npm view --prefer-online "@opencode/ai@$ai_dep" version 2>/dev/null | tr -d ' \t\r\n')" = "$ai_dep" ] ||
+        die "@opencode/ai@$ai_dep (referenced by $name) is not published on npm; release it via release-ai.yml first"
+    fi
+  done < "$list"
+fi
+
 flags=(--tag "$OPENCODE_NPM_TAG" --access public --ignore-scripts)
 if dry_run; then flags+=(--dry-run); else flags+=(--provenance); fi
 

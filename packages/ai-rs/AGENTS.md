@@ -6,9 +6,9 @@
 
 - **Same capabilities, wire behavior, and cassettes.** `@opencode/ai` (`packages/ai`) and `opencode-ai` (`packages/ai-rs`) stay in sync on capabilities, wire formats, defaults, error classification, providers, models, and cassettes. Any behavioral, wire, or provider change ships in both libraries (in the same PR, or a linked follow-up PR opened at the same time).
 - **Bundled catalogs.** `crates/opencode-ai/catalog/*.json` are generated copies of `packages/ai/src/providers/catalog/*.json`. Never edit or sync them by hand—run `bun run --cwd packages/ai catalog` (or `bun run catalog` in `packages/ai`), which writes both sides together from models.dev.
-- **Keep changelogs in step.** Any user-facing change adds a line under `## [Unreleased]` in `packages/ai-rs/crates/opencode-ai/CHANGELOG.md` in the same PR, and shared changes update `packages/ai/CHANGELOG.md` to match.
+- **Changelogs are generated at release time.** Do not hand-edit `packages/ai-rs/crates/opencode-ai/CHANGELOG.md` or `packages/ai/CHANGELOG.md` in normal PRs. `script/ai-changelog.ts` generates them at release time from squash-merged PR titles touching `packages/ai-rs` and `packages/ai`. Write clear, user-facing conventional-commit PR titles (`feat(ai):`, `fix(ai):`, `refactor(ai):`, `docs(ai):`, `test(ai):`, `chore(ai):`, or `ai-rs` scope for Rust-only changes). For breaking changes, add `!` before `:` in the PR title (for example `feat(ai)!:` or `refactor(ai-rs)!:`) and put `BREAKING CHANGE: <what changed and migration>` in the PR body—this repo squash-merges with a blank default commit body, so `!` in the title is what marks the commit as breaking in `git log` (and `BREAKING CHANGE:` in a commit body is also picked up when present).
 - **Idiomatic per language.** Rust uses Rust-idiomatic public API shapes rather than mirroring TypeScript literally. Every intentional public API divergence is listed under **Divergences from `@opencode/ai`** below — keep that list current.
-- **Mirrored examples.** Examples mirror each other (`packages/ai-rs/crates/opencode-ai/examples/<topic>_<name>.rs` ↔ `packages/ai/examples/<topic>/<name>.ts`) with the same `#region` ids and the same cassettes. Because `packages/ai-rs` is a virtual workspace, examples live flat inside `crates/opencode-ai/examples/` so Cargo auto-discovers them with no `[[example]]` entries and parallel PRs do not conflict on `Cargo.toml`. Each example file carries its own `#[cfg(test)]` cassette test, run in CI by `cargo test --examples` against the same cassette as the TS example. Intentional parity differences: Rust has 14 additional per-provider examples (`providers_alibaba.rs`, `providers_amazon_bedrock.rs`, `providers_anthropic.rs`, `providers_anthropic_cache.rs`, `providers_anthropic_compatible.rs`, `providers_anthropic_pdf.rs`, `providers_azure.rs`, `providers_google.rs`, `providers_google_vertex.rs`, `providers_meta.rs`, `providers_minimax.rs`, `providers_moonshot.rs`, `providers_tier1_fleet.rs`, `providers_zai.rs`) showcasing typed provider handles and options; TS has Effect-only `testing/test-ai.effect.ts`, `testing/test-llm.effect.ts`, and `tutorial.ts`.
+- **Mirrored examples.** Examples mirror each other (`packages/ai-rs/crates/opencode-ai/examples/<topic>_<name>.rs` ↔ `packages/ai/examples/<topic>/<name>.ts`) with the same `#region` ids and the same cassettes. Because `packages/ai-rs` is a virtual workspace, examples live flat inside `crates/opencode-ai/examples/` so Cargo auto-discovers them with no `[[example]]` entries and parallel PRs do not conflict on `Cargo.toml`. Each example file carries its own `#[cfg(test)]` cassette test, run in CI by `cargo test --examples` against the same cassette as the TS example. Intentional parity differences: Rust has 14 additional per-provider examples (`providers_alibaba.rs`, `providers_amazon_bedrock.rs`, `providers_anthropic.rs`, `providers_anthropic_cache.rs`, `providers_anthropic_compatible.rs`, `providers_anthropic_pdf.rs`, `providers_azure.rs`, `providers_google.rs`, `providers_google_vertex.rs`, `providers_meta.rs`, `providers_minimax.rs`, `providers_moonshot.rs`, `providers_tier1_fleet.rs`, `providers_zai.rs`) showcasing typed provider handles and options; TS has Effect-only `tutorial.ts`.
 
 ## Divergences from `@opencode/ai`
 
@@ -70,7 +70,17 @@ cargo +nightly fuzz run sse_decoder -- -max_total_time=120       # run one targe
 
 ## Releasing
 
-`opencode-ai` publishes to crates.io via GitHub Actions trusted publishing (OIDC) in `.github/workflows/release-ai-rs.yml` (never run `cargo publish` directly from a workstation):
+Release `opencode-ai` together with `@opencode/ai` (or on its own) via `.github/workflows/release-ai.yml`, which generates the changelog, bumps `Cargo.toml`/`Cargo.lock`, tags `ai-rs-v<version>`, publishes via OIDC, and opens a bump PR to `dev`:
+
+```bash
+# Rehearsal (omit ts_version to release only opencode-ai):
+gh workflow run release-ai.yml --ref dev -f ts_version=2.8.0 -f rs_version=0.2.0
+
+# Publish via OIDC in the `release` environment:
+gh workflow run release-ai.yml --ref dev -f ts_version=2.8.0 -f rs_version=0.2.0 -f publish=true
+```
+
+The standalone `.github/workflows/release-ai-rs.yml` workflow also remains available for crates.io trusted publishing (OIDC) when `Cargo.toml` is already bumped on `dev` (never run `cargo publish` directly from a workstation):
 
 ```bash
 # Rehearsal: runs fmt, clippy, tests, examples, rustdoc, and `cargo publish --dry-run`.

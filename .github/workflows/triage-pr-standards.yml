@@ -97,7 +97,7 @@ jobs:
 
             // Step 1: Check title format
             // Matches: feat:, feat(scope):, feat (scope):, etc.
-            const titlePattern = /^(feat|fix|docs|chore|refactor|test)\s*(\([a-zA-Z0-9-]+\))?\s*:/;
+            const titlePattern = /^(feat|fix|docs|chore|refactor|test)\s*(\([a-zA-Z0-9-]+\))?!?\s*:/;
             const hasValidTitle = titlePattern.test(title);
 
             if (!hasValidTitle) {
@@ -121,7 +121,7 @@ jobs:
             await removeLabel('needs:title');
 
             // Step 2: Check for linked issue (skip for docs/refactor/feat PRs)
-            const skipIssueCheck = /^(docs|refactor|feat)\s*(\([a-zA-Z0-9-]+\))?\s*:/.test(title);
+            const skipIssueCheck = /^(docs|refactor|feat)\s*(\([a-zA-Z0-9-]+\))?!?\s*:/.test(title);
             if (skipIssueCheck) {
               await removeLabel('needs:issue');
               console.log('Skipping issue check for docs/refactor/feat PR');

@@ -9,7 +9,7 @@
 - **Bundled catalogs.** `packages/ai/src/providers/catalog/*.json` and `packages/ai-rs/crates/opencode-ai/catalog/*.json` are generated together from models.dev by `bun run --cwd packages/ai catalog` (or `bun run catalog` in `packages/ai`). The Rust copies are generated—never edit or sync them by hand; run that one command.
 - **Shared cassettes.** Cassettes live only in `packages/ai/test/fixtures/recordings/`. Both libraries replay them exactly and in place; never copy, edit, or re-record a cassette for one side only. A cassette change means both test suites must pass. Rust never loosens matching to fit; fix the code.
 - **Mirrored examples.** Examples mirror each other (`packages/ai/examples/<topic>/<name>.ts` ↔ `packages/ai-rs/crates/opencode-ai/examples/<topic>_<name>.rs`) with the same `#region` ids and the same cassettes. Rust examples are flat so Cargo auto-discovers them with no `[[example]]` entries, and each carries its own `#[cfg(test)]` cassette test run by `cargo test --examples` in CI. Intentional parity gaps (Rust's extra per-provider examples and TS's Effect-only `tutorial.ts`) are documented in `packages/ai/examples/README.md` and `packages/ai-rs/AGENTS.md`.
-- **Keep changelogs in step.** Any user-facing change adds a line under `## [Unreleased]` in `packages/ai/CHANGELOG.md` in the same PR, and shared changes update `packages/ai-rs/crates/opencode-ai/CHANGELOG.md` to match.
+- **Changelogs are generated at release time.** Do not hand-edit `packages/ai/CHANGELOG.md` or `packages/ai-rs/crates/opencode-ai/CHANGELOG.md` in normal PRs. `script/ai-changelog.ts` generates them at release time from squash-merged PR titles touching `packages/ai` and `packages/ai-rs`. Write clear, user-facing conventional-commit PR titles (`feat(ai):`, `fix(ai):`, `refactor(ai):`, `docs(ai):`, `test(ai):`, `chore(ai):`). For breaking changes, add `!` before `:` in the PR title (for example `feat(ai)!:` or `refactor(ai)!:`) and put `BREAKING CHANGE: <what changed and migration>` in the PR body—this repo squash-merges with a blank default commit body, so `!` in the title is what marks the commit as breaking in `git log` (and `BREAKING CHANGE:` in a commit body is also picked up when present).
 - **Run both test suites.** Before finishing a change in either library, run `bun test` in `packages/ai` and `cargo test` (plus `cargo test --examples`) in `packages/ai-rs`.
 
 ## Principles
@@ -39,3 +39,15 @@
 - Use `testEffect(...)` from `test/lib/effect.ts` for tests that need Effect layers.
 - Provider tests replay cassettes: recorded HTTP exchanges stored as JSON in `test/fixtures/recordings/`, one file per scenario. Replay is the default and needs no API keys.
 - To record, unset `CI` and run with `RECORD=true` plus the provider's API key. Re-record only the cassette you are changing; recordings contain volatile IDs that create noisy diffs. Verify both `bun test` (in `packages/ai`) and `cargo test` (in `packages/ai-rs`) pass against the updated cassette.
+
+## Releasing
+
+`@opencode/ai` is versioned and published independently of OpenCode's stable (`latest`) releases via `.github/workflows/release-ai.yml` (preview `dev` builds in `release.yml` still publish `0.0.0-dev-<run>` so coupled `core`/`plugin`/`sdk`/`simulation` changes stay matched). Release `@opencode/ai` (and merge its version-bump PR to `dev`) before cutting a stable OpenCode release whenever those packages depend on new or breaking `@opencode/ai` changes:
+
+```bash
+# Rehearsal (generates changelogs, verifies, and dry-runs publish):
+gh workflow run release-ai.yml --ref dev -f ts_version=2.8.0 -f rs_version=0.2.0
+
+# Publish (tags ai-v* / ai-rs-v*, publishes via OIDC, opens bump PR to dev):
+gh workflow run release-ai.yml --ref dev -f ts_version=2.8.0 -f rs_version=0.2.0 -f publish=true
+```
