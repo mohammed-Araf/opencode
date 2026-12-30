@@ -47,6 +47,7 @@ impl App {
     }
 
     pub(crate) fn react_live(&mut self, e: &StreamEvent, tx: &mut Tx) -> bool {
+        self.panda_follow_tool_file(e, tx);
         let ty = e.ty.as_ref();
         let id = e.session_id.as_ref();
         // Promote a pending start as soon as the server emits any event for its session ID

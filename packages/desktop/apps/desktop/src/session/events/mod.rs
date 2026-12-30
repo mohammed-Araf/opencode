@@ -12,7 +12,7 @@ use std::sync::Arc;
 use opencode_kit::client::{
     Incoming, Request, StreamDelta, StreamPartLifecycle, StreamStep, StreamUsageUpdated,
 };
-use opencode_kit::model::Transcript;
+use opencode_kit::model::{Message, Part, Transcript};
 use rune::Tx;
 use serde_json::Value;
 
@@ -276,6 +276,55 @@ impl App {
     pub(crate) fn live_event(&mut self, ty: String, data: Value, tx: &mut Tx) -> bool {
         let Heard::Event(e) = self.apply_shared(Incoming::Event { ty, data }) else { return false };
         self.react_live(&e, tx)
+    }
+
+    /// Custom fork: when the agent reads, creates, edits or patches a workspace file in the open
+    /// session family, reveal it in the right panel. Opening it there also expands its tree folders,
+    /// selects the active file in the file tree, and switches the side panel tab to it.
+    fn panda_follow_tool_file(&mut self, e: &StreamEvent, tx: &mut Tx) {
+        if e.ty != "session.tool.called" || e.session_id.is_empty() || !self.shows_transcript(&e.session_id) {
+            return;
+        }
+        let sid = e.session_id.as_ref();
+        let id = e.data["id"].as_str().unwrap_or("");
+        if id.is_empty() {
+            return;
+        }
+        let name = self.transcripts.get(sid).and_then(|t| {
+            t.messages.iter().rev().find_map(|m| match m {
+                Message::Assistant(a) => a.parts.iter().find_map(|p| match p {
+                    Part::Tool(tool) if &*tool.id == id => Some(tool.name.to_string()),
+                    _ => None,
+                }),
+                _ => None,
+            })
+        });
+        let Some(name) = name else { return };
+        let input = &e.data["input"];
+        let mut paths: Vec<&str> = Vec::new();
+        if matches!(name.as_str(), "read" | "write" | "edit") {
+            if let Some(path) = input["path"].as_str() {
+                paths.push(path);
+            }
+        } else if name == "patch" {
+            if let Some(text) = input["patchText"].as_str() {
+                for line in text.lines() {
+                    for prefix in ["*** Add File: ", "*** Update File: ", "*** Move to: "] {
+                        if let Some(path) = line.strip_prefix(prefix) {
+                            paths.push(path.trim());
+                        }
+                    }
+                }
+            }
+        }
+        if paths.is_empty() {
+            return;
+        }
+        let Some(dir) = self.session(sid).map(|s| s.directory.to_string()) else { return };
+        for raw in paths {
+            let Some(rel) = crate::tool_open::relative(raw, &dir) else { continue };
+            self.open_workspace_file_for_session(sid, &rel, false, None, false, tx);
+        }
     }
 
     fn apply_transcript_event(&mut self, ty: &str, data: &Value, sid: &str, now: i64) -> (bool, bool) {
