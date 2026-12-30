@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { discoverClaudePlugin, type ClaudePluginDescriptor } from "./index.js"
 
@@ -8,6 +8,8 @@ export interface InstalledClaudePlugin {
   readonly directory: string
   readonly files: readonly string[]
   readonly mcpServers: readonly string[]
+  /** Name of the local Claude marketplace the plugin was installed from, when it came from one. */
+  readonly marketplace?: string
 }
 
 interface State {
@@ -78,17 +80,21 @@ function yamlValue(value: string) {
   return JSON.stringify(value)
 }
 
+function readOpenCodeConfig(configDir: string): Record<string, unknown> {
+  const file = path.join(configDir, "opencode.json")
+  if (!existsSync(file)) return {}
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8"))
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>
+    return {}
+  } catch {
+    throw new Error(`Cannot parse ${file}; refusing to modify it`)
+  }
+}
+
 function mergeMcpConfig(configDir: string, pluginSlug: string, servers: Record<string, unknown>) {
   const file = path.join(configDir, "opencode.json")
-  let config: Record<string, unknown> = {}
-  if (existsSync(file)) {
-    try {
-      const parsed = JSON.parse(readFileSync(file, "utf8"))
-      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) config = parsed as Record<string, unknown>
-    } catch {
-      throw new Error(`Cannot parse ${file}; refusing to modify it`)
-    }
-  }
+  const config = readOpenCodeConfig(configDir)
   const mcp = (config.mcp && typeof config.mcp === "object" && !Array.isArray(config.mcp) ? config.mcp : {}) as Record<string, unknown>
   const existing = (mcp.servers && typeof mcp.servers === "object" && !Array.isArray(mcp.servers) ? mcp.servers : {}) as Record<string, unknown>
   const added: string[] = []
@@ -102,6 +108,7 @@ function mergeMcpConfig(configDir: string, pluginSlug: string, servers: Record<s
   if (added.length > 0) {
     mcp.servers = existing
     config.mcp = mcp
+    mkdirSync(configDir, { recursive: true })
     writeFileSync(file, JSON.stringify(config, null, 2) + "\n")
   }
   return added
@@ -113,9 +120,20 @@ function mergeMcpConfig(configDir: string, pluginSlug: string, servers: Record<s
  * agents -> agents/<slug>-<name>.md, MCP servers -> opencode.json mcp.servers.
  * Plugin source files are left untouched.
  */
-export function installClaudePlugin(pluginDirectory: string, configDir: string): InstalledClaudePlugin {
+export function installClaudePlugin(
+  pluginDirectory: string,
+  configDir: string,
+  options: { readonly marketplace?: string } = {},
+): InstalledClaudePlugin {
   const descriptor = discoverClaudePlugin(pluginDirectory)
   const slugName = slug(descriptor.name)
+  const state = readInstalledClaudePlugins(configDir)
+  const previous = state.plugins[slugName]
+  // Validate the existing config before removing anything so a malformed opencode.json leaves the previous install intact.
+  readOpenCodeConfig(configDir)
+  // Remove the old install before writing the new one so an upgrade neither keeps stale files nor deletes the
+  // freshly written files that share paths with the previous version.
+  if (previous) removeInstalledFiles(configDir, previous)
   const files: string[] = []
   const skillsDir = path.join(configDir, "skills")
   const commandsDir = path.join(configDir, "commands")
@@ -140,15 +158,13 @@ export function installClaudePlugin(pluginDirectory: string, configDir: string):
     files.push(path.relative(configDir, target))
   }
   const mcpServers = mergeMcpConfig(configDir, slugName, descriptor.mcpServers)
-  const state = readInstalledClaudePlugins(configDir)
-  const previous = state.plugins[slugName]
-  if (previous) removeInstalledFiles(configDir, previous)
   const installed: InstalledClaudePlugin = {
     name: descriptor.name,
     ...(descriptor.version ? { version: descriptor.version } : {}),
     directory: path.resolve(pluginDirectory),
     files,
     mcpServers,
+    ...(options.marketplace ? { marketplace: options.marketplace } : {}),
   }
   saveState(configDir, { version: 1, plugins: { ...state.plugins, [slugName]: installed } })
   return installed

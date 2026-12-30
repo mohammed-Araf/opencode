@@ -1,0 +1,44 @@
+{
+  "workspace": {
+    "id": "wrk_anomaly",
+    "name": "Anomaly",
+    "usageURL": "https://dev.opencode.ai/console/wrk_anomaly/activity/overview"
+  },
+  "go": {
+    "rolling": { "percent": 42, "limited": false, "resetsAt": 1792861200000 },
+    "weekly": { "percent": 18, "limited": false, "resetsAt": 1792861200000 },
+    "monthly": { "percent": 100, "limited": true, "resetsAt": 1795539600000 }
+  },
+  "budgets": [
+    {
+      "id": "rule_astra",
+      "limit": 20,
+      "spent": 15,
+      "scope": "each",
+      "per": "model",
+      "coverage": "models",
+      "models": [
+        { "providerID": "opencode", "modelID": "gpt-6-astra", "name": "GPT-6 Astra", "spent": 15 },
+        { "providerID": "opencode", "modelID": "claude-opus-5", "name": "Claude Opus 5", "spent": 4 }
+      ],
+      "vendors": ["OpenAI"],
+      "inputPriceAtLeast": 3,
+      "picked": false,
+      "shared": false,
+      "resetsAt": 1793491200000
+    },
+    {
+      "id": "rule_team",
+      "limit": 500,
+      "spent": 487.5,
+      "scope": "combined",
+      "per": "set",
+      "coverage": "all",
+      "models": [],
+      "vendors": [],
+      "picked": false,
+      "shared": true,
+      "resetsAt": 1793491200000
+    }
+  ]
+}

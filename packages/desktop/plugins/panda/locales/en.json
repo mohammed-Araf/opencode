@@ -1,0 +1,14 @@
+{
+  "command.toggle": "Toggle Panda",
+  "command.description": "Turn the Panda desktop companion on or off",
+  "command.group": "View",
+  "button.on": "Panda companion is on",
+  "button.off": "Panda companion is off",
+  "button.turnOn": "Turn Panda on",
+  "button.turnOff": "Turn Panda off",
+  "error.startTitle": "Panda could not start",
+  "error.startMissing": "Panda helper was not found. Build packages/panda-helper/.build/panda-helper first.",
+  "error.startNoResponse": "Panda helper did not answer on 127.0.0.1:43123.",
+  "error.stopTitle": "Panda could not stop",
+  "error.stopBody": "Panda helper is still running on 127.0.0.1:43123."
+}

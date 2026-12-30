@@ -346,6 +346,34 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
         }),
       ],
     }),
+    Spec.make("claude-plugin", {
+      description: "Install and remove Claude Code plugins from local plugin or marketplace directories",
+      commands: [
+        Spec.make("install", {
+          description: "Install a Claude plugin from a local plugin directory or marketplace directory",
+          params: {
+            path: Argument.String("path").pipe(
+              Argument.withDescription(
+                "Claude plugin directory, or a local marketplace directory (with .claude-plugin/marketplace.json)",
+              ),
+            ),
+            plugin: Argument.String("name").pipe(
+              Argument.withDescription("Plugin name in the marketplace; optional when the marketplace has one plugin"),
+              Argument.optional,
+            ),
+          },
+        }),
+        Spec.make("uninstall", {
+          description: "Uninstall a Claude plugin installed by OpenCode",
+          params: {
+            name: Argument.String("name").pipe(Argument.withDescription("Installed plugin name")),
+          },
+        }),
+        Spec.make("list", {
+          description: "List installed Claude plugins",
+        }),
+      ],
+    }),
     Spec.make("models", {
       description: "List all available models",
       globalFlags: ServerFlags,

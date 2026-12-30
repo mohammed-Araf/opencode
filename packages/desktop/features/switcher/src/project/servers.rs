@@ -163,6 +163,7 @@ pub fn project_rows(host: &dyn ProjectSwitcherHost, q: &str) -> Vec<SwitcherRow>
                 build_project_row(p, format!("project:{}:{}", l.key, p.directory), used, drillable, Some(l.key.clone()))
             }),
     );
+    push_no_project_row(host, &mut out, &mut matcher);
     out
 }
 
@@ -223,6 +224,19 @@ pub(super) fn home_row(directory: String) -> SwitcherRow {
         subtitle: directory.clone(),
         section: "Actions",
         kind: RowKind::Home { directory },
+    }
+}
+
+pub(super) fn push_no_project_row(host: &dyn ProjectSwitcherHost, out: &mut Vec<SwitcherRow>, matcher: &mut QueryMatcher) {
+    let title = t!("navigation.section.noProject");
+    if host.offers_scratch() && matcher.matches_any(&[title]) {
+        out.push(SwitcherRow {
+            key: "no-project".into(),
+            title: title.into(),
+            subtitle: String::new(),
+            section: "Projects",
+            kind: RowKind::NoProject,
+        });
     }
 }
 

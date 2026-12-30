@@ -1,0 +1,19 @@
+[
+  {
+    "policyID": "policy_engineering",
+    "ruleID": "rule_budget_raw",
+    "limitDollars": 25,
+    "spentDollars": 22.5,
+    "scope": "each",
+    "per": "model",
+    "coverage": "models",
+    "models": [
+      { "providerID": "opencode", "modelID": "gpt-6-astra", "name": "GPT-6 Astra", "spentDollars": 22.5 }
+    ],
+    "vendors": [{ "id": "openai", "name": "OpenAI" }],
+    "inputPriceAtLeast": 3,
+    "picked": true,
+    "shared": false,
+    "resetsAt": "2026-11-01T00:00:00.000Z"
+  }
+]

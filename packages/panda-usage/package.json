@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@opencode/panda-usage",
+  "version": "0.1.0",
+  "description": "Pure helpers bridging OpenCode Go / Console usage into normalized Panda-ready models",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./budgets": "./src/budgets.ts",
+    "./context": "./src/context.ts",
+    "./dashboard": "./src/dashboard.ts",
+    "./go": "./src/go.ts",
+    "./limits": "./src/limits.ts",
+    "./session": "./src/session.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  }
+}

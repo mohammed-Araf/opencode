@@ -1,0 +1,13 @@
+#:schema ../plugin.schema.json
+id = "panda"
+name = "Panda"
+version = "0.1.0"
+contract = "1.23"
+description = "The Panda desktop companion toggle in the sidebar footer, with Ctrl+Alt+P"
+app = "app.js"
+os = ["macos"]
+
+# Whether the Panda companion is on. The helper is still started only by turning the toggle on.
+[[stores]]
+name = "enabled"
+scope = "global"

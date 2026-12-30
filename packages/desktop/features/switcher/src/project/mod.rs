@@ -45,6 +45,8 @@ pub trait ProjectSwitcherHost: opencode_kernel::AppEnv + opencode_kernel::AppOve
     fn project_worktrees(&self, id: &str, root: &str) -> Vec<String>;
     /// The active server's home folder to pin, once known and while the experiment is on.
     fn home_folder(&self) -> Option<Cow<'_, str>>;
+    fn offers_scratch(&self) -> bool { false }
+    fn choose_scratch(&mut self, _tx: &mut Tx) {}
 
     // Route & draft state
     fn is_draft_route(&self) -> bool;
@@ -244,6 +246,7 @@ pub enum RowKind {
     Add,
     /// The active server's home folder.
     Home { directory: String },
+    NoProject,
     /// A server Add project adds to (the Servers step).
     Server { key: ServerKey },
 }
@@ -364,6 +367,7 @@ fn step_rows(host: &dyn ProjectSwitcherHost, open: &OpenState, q: &str) -> Vec<S
                     .filter(|(p, _)| matcher.matches_any(&[&p.name, &p.directory]))
                     .map(|(p, used)| project_row_item(p, used)),
             );
+            servers::push_no_project_row(host, &mut out, &mut matcher);
             out
         }
     }
@@ -616,6 +620,7 @@ fn choose_here(host: &mut dyn ProjectSwitcherHost, row: SwitcherRow, worktree: b
             location_event(host, location::Event::BranchChosen(row.title), tx);
         }
         RowKind::Add => add_project(host, tx),
+        RowKind::NoProject => host.choose_scratch(tx),
         RowKind::Home { directory } => {
             tx.instant();
             host.enqueue_branch_dir(directory.clone());
@@ -689,9 +694,8 @@ pub fn key(host: &mut dyn ProjectSwitcherHost, ev: &KeyEvent, tx: &mut Tx) -> bo
         add_project(host, tx);
         return true;
     }
-    if !only && host.project_switcher().mode() == Some(&StepMode::Projects) && Bind::HomeFolder.matches_tx(ev, tx) && let Some(home) = host.home_folder() {
-        let row = servers::home_row(home.into_owned());
-        choose_here(host, row, false, None, tx);
+    if !only && host.project_switcher().mode() == Some(&StepMode::Projects) && host.offers_scratch() && Bind::NoProject.matches_tx(ev, tx) {
+        host.choose_scratch(tx);
         return true;
     }
     let (text_len, at_end, at_start) = {

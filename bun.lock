@@ -66,6 +66,7 @@
         "@clack/core": "1.0.0-alpha.1",
         "@clack/prompts": "1.0.0-alpha.1",
         "@effect/platform-node": "catalog:",
+        "@opencode/claude-compat": "workspace:*",
         "@opencode/client": "workspace:*",
         "@opencode/plugin": "workspace:*",
         "@opencode/pty": "0.6.1",
@@ -420,6 +421,10 @@
     },
     "packages/claude-compat": {
       "name": "@opencode/claude-compat",
+      "version": "0.1.0",
+    },
+    "packages/panda-usage": {
+      "name": "@opencode/panda-usage",
       "version": "0.1.0",
     },
     "packages/plugin": {

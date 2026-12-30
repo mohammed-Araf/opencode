@@ -1,0 +1,56 @@
+{
+  "sessionID": "ses_panda_usage",
+  "throughSeq": 42,
+  "compacted": false,
+  "compactionCount": 1,
+  "estimatedTotal": 76500,
+  "window": {
+    "measured": 72000,
+    "limit": 200000,
+    "compactionTrigger": 180000,
+    "reserve": 16000,
+    "lastOutput": 1400,
+    "lastReasoning": 600,
+    "model": { "providerID": "opencode", "id": "gpt-6-astra" }
+  },
+  "cache": {
+    "last": { "input": 8000, "cacheRead": 56000, "cacheWrite": 2000 },
+    "session": { "input": 24000, "cacheRead": 168000, "cacheWrite": 8000 },
+    "misses": 2
+  },
+  "media": { "count": 1, "bytes": 204800 },
+  "prompt": { "source": "live", "system": [], "tools": [] },
+  "buckets": [
+    { "id": "baseline", "tokens": 12000, "count": 1, "items": [] },
+    { "id": "agents", "tokens": 9000, "count": 2, "items": [] },
+    { "id": "mcp", "tokens": 3000, "count": 1, "items": [] },
+    { "id": "chat", "tokens": 42000, "count": 12, "items": [] },
+    { "id": "reasoning", "tokens": 6000, "count": 8, "items": [] }
+  ],
+  "steps": [
+    {
+      "seq": 1,
+      "messageID": "msg_1",
+      "prompt": 66000,
+      "input": 8000,
+      "output": 1400,
+      "reasoning": 600,
+      "cacheRead": 56000,
+      "cacheWrite": 2000,
+      "delta": 66000,
+      "label": "turn 1"
+    },
+    {
+      "seq": 2,
+      "messageID": "msg_2",
+      "prompt": 72000,
+      "input": 10000,
+      "output": 1200,
+      "reasoning": 700,
+      "cacheRead": 58000,
+      "cacheWrite": 4000,
+      "delta": 6000,
+      "label": "turn 2"
+    }
+  ]
+}

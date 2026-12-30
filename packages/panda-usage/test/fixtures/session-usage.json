@@ -1,0 +1,12 @@
+{
+  "tokens": {
+    "input": 12000,
+    "output": 3400,
+    "reasoning": 900,
+    "cache": { "read": 48000, "write": 6000 }
+  },
+  "contextTokens": 66000,
+  "costs": [
+    { "input": 15, "output": 75, "cache": { "read": 1.5, "write": 18.75 } }
+  ]
+}
