@@ -221,6 +221,7 @@ fn is_active_slow(
             b.overlay.state,
             crate::surfaces::browser::comment::Overlay::Idle
         )
+        || !b.agent_cursor.is_idle()
         || !b.active_app_reviews.borrow().is_empty()
         || !matches!(
             b.visibility.slide,

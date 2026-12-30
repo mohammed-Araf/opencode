@@ -14,6 +14,7 @@ import { hasBrowserTunnelUpgrade } from "@opencode/protocol/groups/experimental/
 import { hasMcpClientTicketURL } from "@opencode/protocol/groups/mcp"
 import { hasMachineFileTicketURL, isMachineLinkUpgrade } from "@opencode/protocol/groups/machine"
 import { isPairingConnectURL } from "@opencode/protocol/groups/server"
+import { isPeerWirePath } from "@opencode/plugin-panda-peer"
 import { Global } from "@opencode/util/global"
 import { Cause, Context, Effect, Exit, Latch, Layer, Option, Ref, Scope } from "effect"
 import { HttpBody, HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse, UrlParams } from "effect/http"
@@ -312,6 +313,8 @@ function dispatch(
       (!ready ||
         (!ticket &&
           !hasBrowserTunnelUpgrade(request) &&
+          // Peer wire requests authenticate with their own per-peer signatures or single-use pairing token.
+          !(url !== undefined && isPeerWirePath(url.pathname)) &&
           // With machines off the link's path is an unknown route, and gets this 401 like one.
           !(isMachineLinkUpgrade(request) && (yield* machines)))) &&
       !(yield* authorizedRequest(request, auth))

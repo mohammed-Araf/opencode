@@ -1,0 +1,24 @@
+#:schema ../plugin.schema.json
+id = "savvy-progress"
+name = "Savvy Progress"
+version = "0.1.0"
+contract = "1.22"
+description = "A live progress bar above the composer and an agents panel for subagents, tasks, tokens, cost and time"
+
+[[stores]]
+name = "prefs"
+
+[[stores]]
+name = "flows"
+
+[[stores]]
+name = "steps"
+
+[[stores]]
+name = "todos"
+
+[[stores]]
+name = "runs"
+
+[[stores]]
+name = "usage"

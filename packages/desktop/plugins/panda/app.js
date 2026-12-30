@@ -5,19 +5,64 @@
 // startup the remembered state is reconciled by pinging the helper, never by spawning it.
 // Turning off clears the overlay (`panda.stop`) and stops the helper, whether or not this plugin
 // spawned it.
+//
+// While the helper is on, `activity.js` listens to the host's session/message/tool/status events
+// and `feedback.js` turns them into throttled `panda.state` reactions (thinking, working,
+// found/pointing, error, celebrate/success, sleepy). Event and helper RPC failures are swallowed;
+// activity never starts, pings or stops the helper and does nothing while Panda is off.
 
 const plugin = require("@opencode/plugin");
+const activity = require("./activity.js");
 
 const HELPER_PORT = "43123";
 const HELPER_NAME = "panda-helper";
 const PING_URL = `http://127.0.0.1:${HELPER_PORT}/ping`;
 const RPC_URL = `http://127.0.0.1:${HELPER_PORT}/rpc`;
 
-// Finds packages/panda-helper/.build/panda-helper from the app's working folder or any ancestor
-// (repo root, packages/desktop, or deeper all work), or an explicit PANDA_HELPER_PATH.
+// Finds the Panda helper in this order:
+//   1. PANDA_HELPER_PATH, an explicit override.
+//   2. The helper bundled in the desktop app: Contents/Resources/panda-helper (with
+//      Contents/Resources/Helpers, Contents/Helpers and Contents/MacOS as alternates). The plugin
+//      runtime has no process.execPath, so the bundle is located from the desktop app executable,
+//      which is the parent process (PPID) of this shell for packaged and dev app bundles alike.
+//   3. Repo ancestors of the desktop app executable and of the working folder:
+//      packages/panda-helper/.build/panda-helper (or panda-helper/.build/panda-helper).
+// The helper is only located here; nothing is spawned until the user turns Panda on.
 const FIND_HELPER = `
 p="$PANDA_HELPER_PATH"
 if [ -n "$p" ] && [ -x "$p" ]; then printf '%s\\n' "$p"; exit 0; fi
+pid=$PPID
+depth=0
+while [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null && [ "$depth" -lt 4 ]; do
+  exe=$(/bin/ps -o comm= -p "$pid" 2>/dev/null | /usr/bin/sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  if [ -n "$exe" ]; then
+    dir=$(/usr/bin/dirname "$exe")
+    for p in "$dir/../Resources/panda-helper" "$dir/../Resources/Helpers/panda-helper" "$dir/../Helpers/panda-helper" "$dir/panda-helper"; do
+      if [ -x "$p" ]; then
+        pdir=$(cd "$(/usr/bin/dirname "$p")" 2>/dev/null && pwd -P) || pdir=$(/usr/bin/dirname "$p")
+        printf '%s/%s\\n' "$pdir" "$(/usr/bin/basename "$p")"
+        exit 0
+      fi
+    done
+    d=$dir
+    i=0
+    while [ "$i" -le 6 ]; do
+      p="$d/packages/panda-helper/.build/panda-helper"
+      if [ -x "$p" ]; then printf '%s\\n' "$p"; exit 0; fi
+      p="$d/panda-helper/.build/panda-helper"
+      if [ -x "$p" ]; then printf '%s\\n' "$p"; exit 0; fi
+      n=$(/usr/bin/dirname "$d")
+      [ "$n" = "$d" ] && break
+      d="$n"
+      i=$((i+1))
+    done
+  fi
+  next=$(/bin/ps -o ppid= -p "$pid" 2>/dev/null | /usr/bin/tr -d '[:space:]')
+  if [ -z "$next" ] || [ "$next" = "$pid" ]; then break; fi
+  pid="$next"
+  depth=$((depth+1))
+done
+# Repo ancestors of the working folder: packages/panda-helper/.build/panda-helper.
 d=$(pwd -P) || exit 1
 i=0
 while [ "$i" -le 6 ]; do
@@ -25,7 +70,7 @@ while [ "$i" -le 6 ]; do
   if [ -x "$p" ]; then printf '%s\\n' "$p"; exit 0; fi
   p="$d/panda-helper/.build/panda-helper"
   if [ -x "$p" ]; then printf '%s\\n' "$p"; exit 0; fi
-  n=$(dirname "$d")
+  n=$(/usr/bin/dirname "$d")
   [ "$n" = "$d" ] && break
   d="$n"
   i=$((i+1))
@@ -42,6 +87,18 @@ module.exports = plugin.defineApp((ctx) => {
     const Console = ctx.GetService("Console");
     const I18n = ctx.GetService("I18n");
 
+    function optionalService(name) {
+        try {
+            return ctx.GetService(name) || null;
+        } catch (err) {
+            return null;
+        }
+    }
+
+    // Activity services are optional: a host without either still gets the toggle and helper.
+    const Server = optionalService("Server");
+    const Sessions = optionalService("Sessions");
+
     // Remembered across launches. Default off.
     const stored = Store.Value("enabled", false);
 
@@ -54,6 +111,10 @@ module.exports = plugin.defineApp((ctx) => {
     let touched = false; // The user toggled during this session.
     let disposed = false;
     let provided = null;
+    let sendChain = Promise.resolve(); // Serializes panda.state requests so they arrive in order.
+    let stateEpoch = 0; // Bumped on on/off transitions; stale queued reactions are dropped.
+    let tickerRunning = false;
+    let activityLink = null;
 
     function configuredHelper() {
         const options = ctx.options;
@@ -104,6 +165,77 @@ module.exports = plugin.defineApp((ctx) => {
         } catch (err) {
             // The helper may already be gone; stopping its process still cleans up.
         }
+    }
+
+    // Sends one soft reaction while the helper is on. Requests are queued so a later state can
+    // never overtake an earlier one, and every failure is swallowed: feedback is optional.
+    function sendPandaState(state) {
+        if (disposed || phase !== "on" || !desired || typeof state !== "string" || state === "") return;
+        const epoch = stateEpoch;
+        try {
+            sendChain = sendChain
+                .then(async () => {
+                    if (disposed || phase !== "on" || !desired || epoch !== stateEpoch) return;
+                    try {
+                        await Http.FetchAsync({
+                            url: RPC_URL,
+                            method: "POST",
+                            json: activity.pandaStateBody(state),
+                            timeout: 1,
+                        });
+                    } catch (err) {
+                        // Soft feedback only; an unreachable helper must not disturb the app.
+                    }
+                })
+                .catch(() => {});
+        } catch (err) {
+            // Never let a failed queue chain affect the plugin.
+        }
+    }
+
+    function ensureTicker() {
+        if (tickerRunning || disposed || activityLink == null) return;
+        tickerRunning = true;
+        const loop = async () => {
+            try {
+                while (!disposed && phase === "on" && desired) {
+                    try {
+                        await task.wait(activity.TICK_SECONDS);
+                    } catch (err) {
+                        break;
+                    }
+                    if (disposed || phase !== "on" || !desired) break;
+                    try {
+                        if (activityLink != null) activityLink.tick();
+                    } catch (err) {
+                        // Activity tick failures are swallowed; the next tick can retry.
+                    }
+                }
+            } finally {
+                tickerRunning = false;
+            }
+        };
+        try {
+            task.spawn(loop);
+        } catch (err) {
+            tickerRunning = false;
+        }
+    }
+
+    // Feedback starts fresh whenever the helper becomes on, and queued reactions from a previous
+    // on period are invalidated so a quick off/on cannot replay stale states.
+    function beginFeedback() {
+        stateEpoch += 1;
+        try {
+            if (activityLink != null) activityLink.reset();
+        } catch (err) {
+            // Reset is best-effort.
+        }
+        ensureTicker();
+    }
+
+    function endFeedback() {
+        stateEpoch += 1;
     }
 
     async function findHelper() {
@@ -173,6 +305,7 @@ module.exports = plugin.defineApp((ctx) => {
         desired = false;
         stored.Set(false);
         phase = "off";
+        endFeedback();
         publish();
     }
 
@@ -238,11 +371,13 @@ module.exports = plugin.defineApp((ctx) => {
                     if (started.ok) {
                         phase = "on";
                         publish();
+                        beginFeedback();
                     } else {
                         phase = "off";
                         desired = false;
                         stored.Set(false);
                         publish();
+                        endFeedback();
                         Toast.Error(I18n.T("error.startTitle"), started.message);
                     }
                 } else if (!want && phase !== "off") {
@@ -255,12 +390,14 @@ module.exports = plugin.defineApp((ctx) => {
                     if (desired !== want) continue;
                     if (stopped) {
                         phase = "off";
+                        endFeedback();
                         publish();
                     } else {
                         phase = "on";
                         desired = true;
                         stored.Set(true);
                         publish();
+                        beginFeedback();
                         Toast.Error(I18n.T("error.stopTitle"), I18n.T("error.stopBody"));
                     }
                 } else {
@@ -280,7 +417,22 @@ module.exports = plugin.defineApp((ctx) => {
         desired = value;
         stored.Set(value);
         publish();
+        if (value && phase === "on") ensureTicker();
         task.spawn(() => pump());
+    }
+
+    // Listen to host activity for the whole plugin lifetime, but the link only forwards
+    // reactions while enabled() holds (the helper is on and the user has not toggled off).
+    try {
+        activityLink = activity.connectActivity({
+            server: Server,
+            sessions: Sessions,
+            enabled: () => !disposed && phase === "on" && desired,
+            send: sendPandaState,
+            now: () => Date.now(),
+        });
+    } catch (err) {
+        activityLink = null;
     }
 
     publish();
@@ -298,6 +450,7 @@ module.exports = plugin.defineApp((ctx) => {
             }
             phase = "on";
             publish();
+            beginFeedback();
         } else if (desired) {
             desired = false;
             stored.Set(false);
@@ -307,6 +460,15 @@ module.exports = plugin.defineApp((ctx) => {
 
     ctx.Disposing.Connect((reason) => {
         disposed = true;
+        stateEpoch += 1;
+        if (activityLink != null) {
+            try {
+                activityLink.dispose();
+            } catch (err) {
+                // Already disconnected.
+            }
+            activityLink = null;
+        }
         if (provided != null) {
             provided.Withdraw();
             provided = null;

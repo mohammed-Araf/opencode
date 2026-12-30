@@ -194,6 +194,7 @@ mod ops {
         fn view_bars(&self, p: &Pal, tab_id: u64) -> Vec<El>;
         fn view_modal(&self, p: &Pal, tab_id: u64) -> Option<El>;
         fn comment_overlay(&self, p: &Pal, tab_id: u64) -> Option<El>;
+        fn agent_cursor_overlay(&self, p: &Pal, tab_id: u64) -> Option<El>;
         fn popup_surface(&self, surface_id: u64, scale: f32, zoom: f32) -> Option<El>;
         fn ext_popup_card(&self, p: &Pal, label: &str) -> El;
         fn wire_ext_popup_backdrop(&self, backdrop: El, tab_id: u64) -> El;
@@ -221,6 +222,9 @@ mod ops {
         }
         fn comment_overlay(&self, p: &Pal, tab_id: u64) -> Option<El> {
             super::super::comment::view(self, p, tab_id)
+        }
+        fn agent_cursor_overlay(&self, p: &Pal, tab_id: u64) -> Option<El> {
+            super::super::agent_cursor::view(self, p, tab_id)
         }
         fn popup_surface(&self, surface_id: u64, scale: f32, zoom: f32) -> Option<El> {
             self.browser().host.popup_surface_el(
@@ -355,6 +359,7 @@ fn surface_inner(
                 )
                 .child(card)
             });
+            let agent_cursor = ops.agent_cursor_overlay(p, tab.id);
             let comment_overlay = ops.comment_overlay(p, tab.id);
             // `embeds.View`: the page on the pane's base background, with top prompt/popup bars
             // above the page and any comment/note overlay, page modal, or extension popup overlaid.
@@ -370,6 +375,7 @@ fn surface_inner(
                     ops.page_surface(surface_id, tab.id, scale, zoom)
                         .description_static(opencode_i18n::t!("rune.a11y.browser.leave")),
                 )
+                .children(agent_cursor)
                 .children(ext_popup)
                 .children(comment_overlay)
                 .children(modal);
@@ -404,6 +410,7 @@ fn set_browser_pane_size(app: &mut dyn BrowserSurfaceHost, w: f32, h: f32) {
     let needs_bump = {
         let b = app.browser_untracked();
         b.overlay.set_pane_size(w, h);
+        b.agent_cursor.set_pane_size(w, h);
         b.host.set_pane_size(w, h) && b.host.popup_tab_id().is_some()
     };
     if needs_bump {

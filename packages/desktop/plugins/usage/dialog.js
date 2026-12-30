@@ -2,6 +2,8 @@
 // or workspace changes, timed limits fetches, minute-boundary Go countdown scheduling, preview
 // fixture resolution, and memoized body rendering.
 
+const dashboard = require("./dashboard");
+
 function create(deps) {
     const {
         I18n,
@@ -275,10 +277,24 @@ function create(deps) {
                 : "";
         const memoVersion = `${changed.Version()}:${previewKey}:${load.status}:${minuteBucket}:${Theme.Current().id}:${Theme.IsDark()}:${I18n.Locale().id}`;
 
-        const usageUrl =
-            load.status === "ready" || load.status === "refreshing"
-                ? load.info.workspace.usageUrl
-                : "";
+        const fallbackLinks = dashboard.dashboardLinks(null);
+        let links = fallbackLinks;
+        if (load.status === "ready" || load.status === "refreshing") {
+            const workspace = load.info.workspace || {};
+            const resolved = dashboard.dashboardLinks({
+                id: workspace.id,
+                usageURL: workspace.usageUrl || workspace.usageURL,
+            });
+            links = {
+                usageUrl: workspace.usageUrl || resolved.usageUrl,
+                goUrl: workspace.goUrl || resolved.goUrl,
+            };
+        }
+        const openLink = (url) => {
+            if (typeof url === "string" && url !== "") {
+                System.OpenExternal(url);
+            }
+        };
 
         return v.Memo("usage-dialog-body", memoVersion, () => {
             return getView().render(I18n, load, model, credits, nowMs, {
@@ -289,9 +305,13 @@ function create(deps) {
                     Commands.Run("model");
                 },
                 onDetails: () => {
-                    if (usageUrl !== "") {
-                        System.OpenExternal(usageUrl);
-                    }
+                    openLink(links.usageUrl);
+                },
+                onUsageDashboard: () => {
+                    openLink(links.usageUrl);
+                },
+                onGoDashboard: () => {
+                    openLink(links.goUrl);
                 },
             });
         });

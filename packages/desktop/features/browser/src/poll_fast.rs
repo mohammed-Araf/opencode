@@ -357,6 +357,7 @@ pub fn is_browser_poll_quiet(app: &dyn BrowserRpcHost, now: Instant, now_clock: 
         || host.has_preview_fetches()
         || !matches!(b.overlay.state, super::comment::Overlay::Idle)
         || !b.overlay.describe.is_idle()
+        || !b.agent_cursor.is_idle()
         || !b.active_app_reviews.borrow().is_empty()
         || !matches!(b.visibility.slide, super::poll::CloseSlide::Idle)
     {

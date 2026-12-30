@@ -113,6 +113,13 @@ fn start_upload_or_drop(
     };
 
     app.browser_mut().host.set_agent_driven(host_id, true);
+    {
+        let label = if is_drop { "Drop files" } else { "Upload files" };
+        let detail = cmd.files.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", ");
+        app.browser_mut()
+            .agent_cursor
+            .note_action(host_id, crate::agent_cursor::AgentCursorKind::Action, label, (!detail.is_empty()).then_some(detail.as_str()));
+    }
     if !is_drop {
         match app.browser_mut().host.upload_files(host_id, bid, staged, ref_session, frame_id) {
             Ok(cdp_req) => StepOutcome::Pending(ExecPhase::Upload(UploadState {
@@ -161,6 +168,18 @@ pub(super) fn step_upload(
                 Ok(pt) => pt,
                 Err(o) => return Some(o),
             };
+            let (rx, ry, rw, rh) = resolver.rect();
+            if rw > 0.0 && rh > 0.0 {
+                app.browser_mut().agent_cursor.note_target(
+                    st.host_id,
+                    crate::agent_cursor::AgentCursorKind::Action,
+                    "Drop files",
+                    None,
+                    [rx as f32, ry as f32, rw as f32, rh as f32],
+                    true,
+                    false,
+                );
+            }
             match app.browser_mut().host.drop_files(st.host_id, x, y, staged) {
                 Ok(next_req) => {
                     st.stage = UploadStage::WaitDrop { cdp_req: next_req };

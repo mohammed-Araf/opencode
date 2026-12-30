@@ -1,0 +1,419 @@
+{
+  "generated": "2026-12-28T09:47:24.983Z",
+  "claudeVersion": "2.1.358",
+  "repos": 5541,
+  "mods": [
+    {
+      "id": "ruvnet/ruflo:plugins/ruflo-ai-team",
+      "name": "ruflo-ai-team",
+      "repo": "ruvnet/ruflo",
+      "path": "plugins/ruflo-ai-team",
+      "description": "Give Claude a tenant-isolated AI team that divides work, coordinates progress, recalls approved context, and returns evidence-backed results.",
+      "author": "ruvnet",
+      "url": "https://github.com/ruvnet/ruflo/tree/main/plugins/ruflo-ai-team",
+      "homepage": "https://team.ruv.io",
+      "kind": "mod",
+      "archived": false,
+      "hasManifest": true,
+      "stars": 85476,
+      "createdAt": "2025-06-02T21:24:20Z",
+      "pushedAt": "2026-12-28T07:28:04Z",
+      "defaultBranch": "main",
+      "license": "MIT",
+      "sourceCommit": "497369ce8b090225285708bc6aaa2e2f89926465",
+      "validate": {
+        "status": "passed",
+        "claudeVersion": "2.1.358"
+      },
+      "marketplaces": [],
+      "reach": {
+        "level": 2,
+        "name": "writes or runs",
+        "labels": [
+          "writes files"
+        ],
+        "foreign": []
+      },
+      "sees": [
+        "every tool call"
+      ],
+      "draws": [],
+      "category": null,
+      "tags": null,
+      "keywords": null
+    },
+    {
+      "id": "ruvnet/ruflo:plugins/ruflo-goals",
+      "name": "ruflo-goals",
+      "repo": "ruvnet/ruflo",
+      "path": "plugins/ruflo-goals",
+      "description": "Long-horizon goal planning, deep research orchestration, and adaptive replanning using GOAP algorithms",
+      "author": "ruvnet",
+      "url": "https://github.com/ruvnet/ruflo/tree/main/plugins/ruflo-goals",
+      "homepage": "https://github.com/ruvnet/ruflo",
+      "kind": "mod",
+      "archived": false,
+      "hasManifest": true,
+      "stars": 85476,
+      "createdAt": "2025-06-02T21:24:20Z",
+      "pushedAt": "2026-12-28T07:28:04Z",
+      "defaultBranch": "main",
+      "license": "MIT",
+      "sourceCommit": "497369ce8b090225285708bc6aaa2e2f89926465",
+      "validate": {
+        "status": "passed",
+        "claudeVersion": "2.1.358"
+      },
+      "marketplaces": [
+        {
+          "path": ".claude-plugin/marketplace.json",
+          "name": "ruflo",
+          "status": "passed"
+        }
+      ],
+      "reach": {
+        "level": 3,
+        "name": "network",
+        "labels": [
+          "MCP servers",
+          "writes files"
+        ],
+        "foreign": []
+      },
+      "sees": [
+        "every tool call"
+      ],
+      "draws": [],
+      "category": null,
+      "tags": null,
+      "keywords": null
+    },
+    {
+      "id": "YeonwooSung/my-claude-code-mods:loop-detective",
+      "name": "loop-detective",
+      "repo": "YeonwooSung/my-claude-code-mods",
+      "path": "loop-detective",
+      "description": "Detect repeated Bash failures and edit/retry cycles with evidence, live cases and investigation prompts",
+      "author": "YeonwooSung",
+      "url": "https://github.com/YeonwooSung/my-claude-code-mods/tree/main/loop-detective",
+      "homepage": "https://github.com/YeonwooSung/my-claude-code-mods",
+      "kind": "mod",
+      "archived": false,
+      "hasManifest": true,
+      "stars": 769,
+      "createdAt": "2026-10-09T13:09:11Z",
+      "pushedAt": "2026-12-13T02:45:47Z",
+      "defaultBranch": "main",
+      "license": "Apache-2.0",
+      "sourceCommit": "ec0ee6c3afcc3cec1c6200485e713152b18e505b",
+      "validate": {
+        "status": "passed",
+        "claudeVersion": "2.1.358"
+      },
+      "marketplaces": [
+        {
+          "path": ".claude-plugin/marketplace.json",
+          "name": "my-claude-code-mods",
+          "status": "passed"
+        }
+      ],
+      "reach": {
+        "level": 0,
+        "name": "draws and remembers",
+        "labels": [
+          "draws"
+        ],
+        "foreign": []
+      },
+      "sees": [
+        "every tool call"
+      ],
+      "draws": [
+        "Pane"
+      ],
+      "category": null,
+      "tags": null,
+      "keywords": null
+    },
+    {
+      "id": "YeonwooSung/my-claude-code-mods:model-effort-band",
+      "name": "model-effort-band",
+      "repo": "YeonwooSung/my-claude-code-mods",
+      "path": "model-effort-band",
+      "description": "Shows the selected model and observed main-thread effort in a colored band above the prompt",
+      "author": "YeonwooSung",
+      "url": "https://github.com/YeonwooSung/my-claude-code-mods/tree/main/model-effort-band",
+      "homepage": "https://github.com/YeonwooSung/my-claude-code-mods",
+      "kind": "mod",
+      "archived": false,
+      "hasManifest": true,
+      "stars": 769,
+      "createdAt": "2026-10-09T13:09:11Z",
+      "pushedAt": "2026-12-13T02:45:47Z",
+      "defaultBranch": "main",
+      "license": "Apache-2.0",
+      "sourceCommit": "ec0ee6c3afcc3cec1c6200485e713152b18e505b",
+      "validate": {
+        "status": "warnings",
+        "claudeVersion": "2.1.358"
+      },
+      "marketplaces": [
+        {
+          "path": ".claude-plugin/marketplace.json",
+          "name": "my-claude-code-mods",
+          "status": "passed"
+        }
+      ],
+      "reach": {
+        "level": 0,
+        "name": "draws and remembers",
+        "labels": [
+          "draws"
+        ],
+        "foreign": []
+      },
+      "sees": [
+        "classic hooks"
+      ],
+      "draws": [
+        "AbovePrompt"
+      ],
+      "category": null,
+      "tags": null,
+      "keywords": null
+    },
+    {
+      "id": "HeyCubit/effortless:textless/plugin",
+      "name": "textless",
+      "repo": "HeyCubit/effortless",
+      "path": "textless/plugin",
+      "description": "While Claude works, the chat shows one tall pixel-art card of Clawd instead of every step. Its buttons sit on the card, which minimizes to one line, and under the newest answer; /textless toggles it too.",
+      "author": null,
+      "url": "https://github.com/HeyCubit/effortless/tree/main/textless/plugin",
+      "homepage": "https://github.com/HeyCubit/effortless",
+      "kind": "mod",
+      "archived": false,
+      "hasManifest": true,
+      "stars": 421,
+      "createdAt": "2026-10-06T01:51:25Z",
+      "pushedAt": "2026-10-23T14:30:11Z",
+      "defaultBranch": "main",
+      "license": "MIT",
+      "sourceCommit": "e5c590dfd9402244ea66a8bf795d1cb86d1df7b9",
+      "validate": {
+        "status": "warnings",
+        "claudeVersion": "2.1.358"
+      },
+      "marketplaces": [
+        {
+          "path": "textless/.claude-plugin/marketplace.json",
+          "name": "heycubit",
+          "status": "warnings"
+        }
+      ],
+      "reach": {
+        "level": 3,
+        "name": "network",
+        "labels": [
+          "network",
+          "runs processes",
+          "writes files",
+          "drives Claude",
+          "writes the prompt box",
+          "writes the clipboard",
+          "reads files",
+          "reads env vars",
+          "reads settings",
+          "reads the prompt box",
+          "persists state",
+          "draws"
+        ],
+        "foreign": []
+      },
+      "sees": [
+        "every prompt",
+        "classic hooks"
+      ],
+      "draws": [
+        "ToolUse",
+        "ToolGroup",
+        "Pane",
+        "UserMessage",
+        "AssistantMessage",
+        "CommandOutput",
+        "AbovePrompt"
+      ],
+      "category": null,
+      "tags": null,
+      "keywords": null
+    },
+    {
+      "id": "vinta/hal-9000:plugins/hal-shell-mode-auto-suggest",
+      "name": "hal-shell-mode-auto-suggest",
+      "repo": "vinta/hal-9000",
+      "path": "plugins/hal-shell-mode-auto-suggest",
+      "description": "Suggests the `!` shell command Claude's last reply asks you to run, Tab to take",
+      "author": "Vinta Chen",
+      "url": "https://github.com/vinta/hal-9000/tree/main/plugins/hal-shell-mode-auto-suggest",
+      "homepage": "https://vinta.ws/code/",
+      "kind": "mod",
+      "archived": false,
+      "hasManifest": true,
+      "stars": 145,
+      "createdAt": "2015-11-21T17:55:46Z",
+      "pushedAt": "2026-12-28T08:35:14Z",
+      "defaultBranch": "main",
+      "license": "MIT",
+      "sourceCommit": "324361d82084054915bff725556718c29685931c",
+      "validate": {
+        "status": "passed",
+        "claudeVersion": "2.1.358"
+      },
+      "marketplaces": [
+        {
+          "path": ".claude-plugin/marketplace.json",
+          "name": "hal-9000",
+          "status": "passed"
+        }
+      ],
+      "reach": {
+        "level": 1,
+        "name": "reads",
+        "labels": [
+          "writes the prompt box",
+          "reads env vars",
+          "reads the transcript"
+        ],
+        "foreign": []
+      },
+      "sees": [
+        "every prompt"
+      ],
+      "draws": [],
+      "category": null,
+      "tags": null,
+      "keywords": null
+    },
+    {
+      "id": "PBJ-2/clauderipple:packages/mod",
+      "name": "ripple",
+      "repo": "PBJ-2/clauderipple",
+      "path": "packages/mod",
+      "description": "Picks the reasoning effort for every prompt and the worker for every delegated task, can keep the prompt cache warm, and shows where ClaudeRipple sent each request.",
+      "author": "ClaudeRipple",
+      "url": "https://github.com/PBJ-2/clauderipple/tree/main/packages/mod",
+      "homepage": "https://github.com/PBJ-2/clauderipple",
+      "kind": "mod",
+      "archived": false,
+      "hasManifest": true,
+      "stars": 143,
+      "createdAt": "2026-09-13T11:06:55Z",
+      "pushedAt": "2026-12-27T10:39:34Z",
+      "defaultBranch": "main",
+      "license": "GPL-3.0",
+      "sourceCommit": "206210abfae88dcdd3ba0b49f7f932ccdce4956c",
+      "validate": {
+        "status": "passed",
+        "claudeVersion": "2.1.358"
+      },
+      "marketplaces": [],
+      "reach": {
+        "level": 3,
+        "name": "network",
+        "labels": [
+          "network",
+          "MCP servers",
+          "runs processes",
+          "writes files",
+          "drives Claude",
+          "writes the prompt box",
+          "writes the clipboard",
+          "reads files",
+          "reads env vars",
+          "reads settings",
+          "reads machine details",
+          "reads the transcript",
+          "reads the prompt box",
+          "reads mod state",
+          "persists state",
+          "draws"
+        ],
+        "foreign": []
+      },
+      "sees": [
+        "? calls",
+        "mcp__ccd_session_mgmt__set_session_effort calls",
+        "classic hooks",
+        "every prompt",
+        "subagent spawns",
+        "every tool call",
+        "compaction"
+      ],
+      "draws": [
+        "Spinner",
+        "UserMessage",
+        "ToolUse",
+        "AbovePrompt",
+        "SessionMode",
+        "Pane"
+      ],
+      "category": null,
+      "tags": null,
+      "keywords": null
+    },
+    {
+      "id": "hellosverre/mod-store:.",
+      "name": "mod-store",
+      "repo": "hellosverre/mod-store",
+      "path": ".",
+      "description": "/mods: browse, search and install community Claude Code mods from a pane, with what each one can access shown before you install",
+      "author": "hellosverre",
+      "url": "https://github.com/hellosverre/mod-store",
+      "homepage": "https://github.com/hellosverre/mod-store",
+      "kind": "mod",
+      "archived": false,
+      "hasManifest": true,
+      "stars": 16,
+      "createdAt": "2026-10-07T09:17:59Z",
+      "pushedAt": "2026-10-12T18:43:21Z",
+      "defaultBranch": "main",
+      "license": "MIT",
+      "sourceCommit": "bb9b31589861cc6493b0b768ae792a6fe46a4df6",
+      "validate": {
+        "status": "warnings",
+        "claudeVersion": "2.1.358"
+      },
+      "marketplaces": [
+        {
+          "path": ".claude-plugin/marketplace.json",
+          "name": "mod-store",
+          "status": "passed"
+        }
+      ],
+      "reach": {
+        "level": 3,
+        "name": "network",
+        "labels": [
+          "network",
+          "runs processes",
+          "drives Claude",
+          "writes the prompt box",
+          "reads mod state",
+          "persists state",
+          "draws"
+        ],
+        "foreign": []
+      },
+      "sees": [
+        "mcp__mod-store__search_mods calls",
+        "mcp__mod-store__show_mod calls"
+      ],
+      "draws": [
+        "Pane"
+      ],
+      "category": null,
+      "tags": null,
+      "keywords": null
+    }
+  ]
+}

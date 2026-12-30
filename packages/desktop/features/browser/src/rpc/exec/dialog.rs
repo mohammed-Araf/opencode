@@ -71,6 +71,16 @@ fn start_dialog(
             );
         }
     };
+    {
+        let label = if accept { "Accept dialog" } else { "Dismiss dialog" };
+        let detail = crate::agent_cursor::preview_text(prompt_text);
+        app.browser_mut().agent_cursor.note_action(
+            host_id,
+            crate::agent_cursor::AgentCursorKind::Action,
+            label,
+            (!detail.is_empty()).then_some(detail.as_str()),
+        );
+    }
     if engine_prompts {
         // Atomic first-answer-wins on UI thread via WS-1 `#268` DialogGate::answer.
         let open_id = app.browser().host

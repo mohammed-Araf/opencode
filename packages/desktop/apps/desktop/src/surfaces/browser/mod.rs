@@ -9,8 +9,9 @@
 pub use opencode_feature_browser::{PLUGIN, host, links};
 #[cfg(not(target_arch = "wasm32"))]
 pub use opencode_feature_browser::{
-    BrowserPane, PendingDevtools, activity, audio, comment, context_menu, cookie_import,
-    extensions, keys, openers, persist, poll, poll_fast, preview, prompts, residency, view,
+    BrowserPane, PendingDevtools, activity, agent_cursor, audio, comment, context_menu,
+    cookie_import, extensions, keys, openers, persist, poll, poll_fast, preview, prompts,
+    residency, view,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub mod rpc {

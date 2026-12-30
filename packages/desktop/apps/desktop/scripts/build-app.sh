@@ -29,6 +29,10 @@
 #   OPENCODE_RUNE_KEEP_SYMBOLS   (1 ships the exe with its symbol names and writes no dSYM)
 #   OPENCODE_RUNE_BUNDLE_CLI     (0 skips bundling Contents/Resources/opencode-cli + opencode-cli.version from npm;
 #                                 default 1, matching official Desktop)
+#   OPENCODE_RUNE_BUNDLE_PANDA_HELPER (0 skips bundling Contents/Resources/panda-helper; default 1: uses
+#                                 packages/panda-helper/.build/panda-helper or builds it with swiftc for the
+#                                 target arch; see apps/desktop/scripts/stage-panda-helper.sh)
+#   OPENCODE_RUNE_PANDA_HELPER   (optional prebuilt panda-helper binary to bundle instead of building)
 #   OPENCODE_RUNE_LAYERS         (1 ships part of the app's code as a library in Contents/Frameworks beside a
 #                                 smaller exe (apps/desktop/layers/layers.txt), so the first launch of a new
 #                                 build waits for the largest file and not for all the code; so does a pull
@@ -743,6 +747,13 @@ if [ "${OPENCODE_RUNE_BUNDLE_ASSETS:-1}" = 1 ]; then
 fi
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/THIRD_PARTY_NOTICES.md" "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
+if [ "${OPENCODE_RUNE_BUNDLE_PANDA_HELPER:-1}" = 1 ]; then
+  # The Panda overlay helper ships inside the bundle so the plugin finds it outside the repo tree.
+  # It is staged before the outer ad-hoc signature below and re-signed with Developer ID by
+  # .github/release/sign-macos-bundle.sh, which allowlists Contents/Resources/panda-helper.
+  bash "$ROOT/apps/desktop/scripts/stage-panda-helper.sh" "$APP" "${expected_arch:-$(uname -m)}"
+  codesign --force --sign - "$APP/Contents/Resources/panda-helper"
+fi
 
 ESC_NAME=$(xml_escape "$APP_NAME")
 ESC_PRODUCT=$(xml_escape "$PRODUCT_NAME")

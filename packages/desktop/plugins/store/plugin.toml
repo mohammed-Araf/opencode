@@ -1,0 +1,9 @@
+#:schema ../plugin.schema.json
+id = "store"
+name = "Store"
+version = "0.1.0"
+contract = "1.23"
+description = "Store: browse Claude Code marketplaces, plugins and community mods, install them into OpenCode, and see OpenCode plugins with their access and source"
+entry = "init.js"
+os = ["macos", "linux"]
+capabilities = ["process", "network"]

@@ -136,6 +136,17 @@ if [ -e "$cli" ]; then
   codesign -d --verbose=4 "$cli" 2>&1 | grep -Fq "TeamIdentifier=$team_id" || fail "bundled opencode-cli is not signed by the app's team"
   [ -s "$bundle/Contents/Resources/opencode-cli.version" ] || fail "bundled opencode-cli.version is missing or empty"
 fi
+# Bundled Panda overlay helper, when this build ships one: executable, arch matches, signed for
+# distribution with the hardened runtime by the app's team.
+panda_helper="$bundle/Contents/Resources/panda-helper"
+if [ -e "$panda_helper" ]; then
+  [ -x "$panda_helper" ] || fail "bundled panda-helper is not executable"
+  [ "$(lipo -archs "$panda_helper")" = "$(uname -m)" ] || fail "bundled panda-helper does not match the native verify runner"
+  helper_sig=$(codesign -d --verbose=4 "$panda_helper" 2>&1)
+  printf '%s\n' "$helper_sig" | grep -Fq "TeamIdentifier=$team_id" || fail "bundled panda-helper is not signed by the app's team"
+  printf '%s\n' "$helper_sig" | grep -Fq 'Authority=Developer ID Application:' || fail "bundled panda-helper is not signed for Developer ID distribution"
+  printf '%s\n' "$helper_sig" | grep -Eq 'flags=.*runtime' || fail "bundled panda-helper is not signed with the hardened runtime"
+fi
 signature=$(codesign -d --verbose=4 "$bundle" 2>&1)
 printf '%s\n' "$signature" | grep -Fq "Identifier=$expected_id" || fail "code signature has the wrong identifier"
 printf '%s\n' "$signature" | grep -Fq "TeamIdentifier=$team_id" || fail "code signature has the wrong team"

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@opencode/plugin-claude-runtime",
+  "version": "0.1.0",
+  "description": "Claude Code runtime compatibility layer for OpenCode: plugin hooks, function-hook mods, statusLine and usage models",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./bridge": "./src/bridge.ts",
+    "./commands": "./src/commands.ts",
+    "./events": "./src/events.ts",
+    "./facade": "./src/facade.ts",
+    "./hooks": "./src/hooks.ts",
+    "./host": "./src/host.ts",
+    "./loader": "./src/loader.ts",
+    "./modules": "./src/modules.ts",
+    "./plugin": "./src/plugin.ts",
+    "./statusline": "./src/statusline.ts",
+    "./usage": "./src/usage.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "typecheck:tsc": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@opencode/panda-usage": "workspace:*",
+    "@opencode/plugin": "workspace:*",
+    "@opencode/schema": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "typescript": "catalog:"
+  }
+}

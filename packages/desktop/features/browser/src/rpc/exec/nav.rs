@@ -14,6 +14,7 @@ use rune::time::Instant;
 use serde_json::Value;
 
 use super::super::session::SessionAttachment;
+use crate::agent_cursor::{AgentCursorKind, compact_url, truncate_chars};
 use super::same_doc::SameDocProbe;
 use super::settle;
 use super::target_url::parse_agent_url;
@@ -302,6 +303,13 @@ fn start_tabs_open(
         return Ok(step);
     }
     let is_blank = target_url == "about:blank";
+    let open_detail = if is_blank {
+        None
+    } else {
+        let raw = preview.as_ref().map_or(target_url.as_str(), |(display_url, _)| display_url.as_str());
+        let detail = compact_url(raw);
+        (!detail.is_empty()).then_some(detail)
+    };
     let opened_in_background = !focus || !shows_on_request(app, &att.server_key, &sid);
     let target = match preview {
         Some((display_url, spec)) => AgentTabTarget::Preview { display_url, spec },
@@ -316,6 +324,9 @@ fn start_tabs_open(
     let host_id = opened.ok_or_else(|| {
         Outcome::fail(failure_code::NAVIGATION_FAILED, preview_refusal_message("browser.address.workspace"))
     })?;
+    app.browser_mut()
+        .agent_cursor
+        .note_nav(host_id, AgentCursorKind::Navigate, "Open tab", open_detail.as_deref());
     super::super::agent_tabs::note_agent_opened_tab(app, host_id);
     let close_meta = CloseOnFailMeta {
         opened_takeovers: super::super::agent_tabs::tab_user_takeovers(app, host_id),
@@ -354,6 +365,11 @@ pub(super) fn shows_on_request(app: &dyn BrowserRpcHost, server: &opencode_kit::
 pub(super) fn exec_tabs_focus(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
     let (wire_id, host_id) = resolve_tab_id(att, app, cmd)?;
     app.browser_mut().host.set_agent_driven(host_id, true);
+    if cmd.action_type() == Some("tabs.focus") {
+        app.browser_mut()
+            .agent_cursor
+            .note_nav(host_id, AgentCursorKind::Focus, "Focus tab", None);
+    }
     if att.server_key == *app.active_server() { app.browser_mut().host.focus_tab(host_id); }
     let sid = att.session_id.clone();
     if shows_on_request(app, &att.server_key, &sid) {
@@ -378,6 +394,12 @@ fn start_navigate(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd
     let host_id = resolve_tab_and_guard(att, app, wire_id, "navigate")?;
     let candidate = normalize_nav_url(att, app, raw_url)?;
     let (mut commit_base, prev_rejected) = prepare_agent_nav(att, app, host_id, true);
+    {
+        let detail = compact_url(&candidate);
+        app.browser_mut()
+            .agent_cursor
+            .note_nav(host_id, AgentCursorKind::Navigate, "Navigate", (!detail.is_empty()).then_some(detail.as_str()));
+    }
     commit_base.target_blank = candidate.eq_ignore_ascii_case("about:blank");
     match app.resolve_preview_target_for(Some(&att.server_key), Some(&att.session_id), Some(att.location.directory.as_str()), &candidate, true) {
         PreviewTarget::Preview { display_url, spec } => {
@@ -411,6 +433,9 @@ fn start_history(
         ));
     }
     app.browser_mut().host.set_agent_driven(host_id, true);
+    app.browser_mut()
+        .agent_cursor
+        .note_nav(host_id, AgentCursorKind::Navigate, if is_back { "Back" } else { "Forward" }, None);
     app.mark_browser_tab_unseen(host_id);
     let commit_base = commit_baseline(att, app, host_id, false);
     // The tab's history ends are not consulted: the engine refreshes them only when loading
@@ -453,6 +478,9 @@ fn start_reload(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: 
     let (wire_id, host_id) = resolve_guarded_tab(att, app, cmd, "reload")?;
     let ignore_cache = cmd.action.get("ignoreCache").and_then(Value::as_bool).unwrap_or(false);
     let (commit_base, prev_rejected) = prepare_agent_nav(att, app, host_id, true);
+    app.browser_mut()
+        .agent_cursor
+        .note_nav(host_id, AgentCursorKind::Navigate, "Reload", None);
     super::wake::reload_or_wake(app, host_id, ignore_cache)?;
     Ok(finish_mock_or_wait_load(
         att, app, host_id, wire_id.to_owned(), None, None, commit_base, prev_rejected, now,
@@ -463,6 +491,9 @@ fn start_reload(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: 
 fn exec_stop(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
     let (_, host_id) = resolve_tab_id(att, app, cmd)?;
     app.browser_mut().host.set_agent_driven(host_id, true);
+    app.browser_mut()
+        .agent_cursor
+        .note_nav(host_id, AgentCursorKind::Navigate, "Stop", None);
     app.browser_mut().host.stop(host_id);
     let _ = att.sync_tabs(app);
     ok_wire_tab(att, app, host_id, "Tab unavailable.")
@@ -517,6 +548,12 @@ fn start_preview(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd:
         (hid, wid, Some(close_meta), prev_rejected)
     };
     app.browser_mut().host.set_agent_driven(host_id, true);
+    {
+        let detail = truncate_chars(path, 40);
+        app.browser_mut()
+            .agent_cursor
+            .note_nav(host_id, AgentCursorKind::Navigate, "Open file", (!detail.is_empty()).then_some(detail.as_str()));
+    }
     att.agent_tab_id = Some(wire_tab_id.clone());
     let commit_base = commit_baseline(att, app, host_id, true);
     Ok(finish_mock_or_wait_load(
@@ -532,6 +569,12 @@ fn start_navigate_path(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost
     let (display_url, spec) = resolve_workspace_preview(att, app, path)
         .map_err(|msg| Outcome::fail(failure_code::PREVIEW_UNAVAILABLE, msg))?;
     let (commit_base, prev_rejected) = prepare_agent_nav(att, app, host_id, false);
+    {
+        let detail = truncate_chars(path, 40);
+        app.browser_mut()
+            .agent_cursor
+            .note_nav(host_id, AgentCursorKind::Navigate, "Navigate", (!detail.is_empty()).then_some(detail.as_str()));
+    }
     app.reopen_resolved_preview_tab_for(host_id, Some(&att.server_key), Some(&att.session_id), &display_url, spec);
     att.agent_tab_id = Some(wire_id.to_owned());
     Ok(finish_mock_or_wait_load(

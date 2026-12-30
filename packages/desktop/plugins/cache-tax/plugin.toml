@@ -1,0 +1,23 @@
+#:schema ../plugin.schema.json
+id = "cache-tax"
+name = "Cache Tax"
+version = "0.1.0"
+contract = "1.23"
+description = "Estimated prompt-cache warmth, expiry countdown, cold-rewrite cost and keepwarm for each session"
+entry = "init.js"
+capabilities = ["server-write"]
+
+# Assumed prompt-cache lifetime in milliseconds (5 minutes by default; /cache-tax ttl 1h changes it).
+[[stores]]
+name = "ttlMs"
+scope = "global"
+
+# Whether estimated-cache warnings show as toasts.
+[[stores]]
+name = "warn"
+scope = "global"
+
+# Rolling keepwarm switch: every turn keeps at least six hours of window.
+[[stores]]
+name = "always"
+scope = "global"

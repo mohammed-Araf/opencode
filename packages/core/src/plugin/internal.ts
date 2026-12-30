@@ -115,6 +115,9 @@ import { WriteTool } from "../tool/plugin/write.js"
 import { AgentPlugin } from "./agent.js"
 import BrowserPlugin from "@opencode/plugin-browser"
 import PandaPlugin from "@opencode/plugin-panda"
+import PandaPeerPlugin from "@opencode/plugin-panda-peer"
+import AdhdPlugin from "@opencode/plugin-adhd"
+import ClaudeRuntimePlugin from "@opencode/plugin-claude-runtime"
 import { BrowserTunnelHost } from "@opencode/plugin-browser/experimental/tunnel-host"
 import { BrowserTunnelGateway } from "../experimental/browser-tunnel.js"
 import { CommandPlugin } from "./command.js"
@@ -290,6 +293,9 @@ const post = [
   ConfigAgentPlugin.Plugin,
   BrowserPlugin,
   PandaPlugin,
+  PandaPeerPlugin,
+  AdhdPlugin,
+  ClaudeRuntimePlugin,
   ConfigCommandPlugin.Plugin,
   ConfigObservers.compaction,
   ConfigFormatterPlugin.Plugin,

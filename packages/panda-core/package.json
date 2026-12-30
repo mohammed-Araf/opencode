@@ -6,6 +6,9 @@
   "exports": {
     "./scene": "./src/scene.ts",
     "./timers": "./src/timers.ts",
-    "./reactions": "./src/reactions.ts"
+    "./reactions": "./src/reactions.ts",
+    "./attention": "./src/attention.ts",
+    "./helper": "./src/helper.ts",
+    "./interaction": "./src/interaction.ts"
   }
 }

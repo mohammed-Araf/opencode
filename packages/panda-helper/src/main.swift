@@ -111,6 +111,7 @@ final class PandaController {
     var pandaPointUntil: Double = 0
     var lastBoredom: [String: Any]?
     var activeSounds: [NSSound] = []
+    var voice: PandaVoice?
 
     let soundMap: [String: String] = [
         "chime": "Glass", "bell": "Tink", "ding": "Ping", "pop": "Pop", "success": "Hero",
@@ -165,6 +166,24 @@ final class PandaController {
             if method == "panda.stop" { timers.removeAll() }
             markDirty()
             return ["ok": true]
+        case "voice.status":
+            return voice?.status() ?? ["ok": true, "active": false]
+        case "voice.command":
+            return voice?.runTextCommand(str(params["text"])) ?? ["ok": false, "error": "voice_unavailable"]
+        case "attention.status":
+            return voice?.attentionStatus() ?? ["ok": true, "enabled": false, "name": "Panda", "state": "off", "active": false]
+        case "attention.config":
+            return voice?.configureAttention(params) ?? ["ok": false, "error": "voice_unavailable"]
+        case "attention.enable", "voice.enable":
+            return voice?.setAttentionEnabled(true, openListening: boolv(params["listen"])) ?? ["ok": false, "error": "voice_unavailable"]
+        case "attention.disable", "voice.disable":
+            return voice?.setAttentionEnabled(false) ?? ["ok": false, "error": "voice_unavailable"]
+        case "attention.toggle", "voice.toggle":
+            return voice?.toggleAttention() ?? ["ok": false, "error": "voice_unavailable"]
+        case "attention.ptt", "voice.push_to_talk":
+            return voice?.pushToTalk(str(params["text"])) ?? ["ok": false, "error": "voice_unavailable"]
+        case "attention.stop", "voice.stop":
+            return voice?.stopAttention() ?? ["ok": false, "error": "voice_unavailable"]
         case "scene.list":
             return ["ok": true, "objects": drawings]
         case "draw.create", "sticker.show":
@@ -652,6 +671,16 @@ final class OverlayView: NSView {
     func drawPanda(ctx: CGContext, now: Double) {
         let state = controller.pandaState
         let t = now - startTime
+        // Reaction-catalog states share a handful of visual families:
+        let isListening = state == "listening"
+        let isThinking = state == "thinking" || state == "working" || state == "searching"
+        let isTyping = state == "typing" || state == "dictation" || state == "ready_for_dictation"
+        let isHappy = state == "success" || state == "celebrate" || state == "found" || state == "pointing" || state == "arrow"
+        let isSad = state == "sad" || state == "sleepy" || state == "apologetic" || state == "error"
+        let isAngry = state == "angry" || state == "blocked"
+        let isQuestion = state == "question" || state == "confused"
+        let isSleepy = state == "sleepy"
+        let isShy = state == "shy"
         // Default resting spot: lower-right of the primary screen.
         let frame = bounds
         var px = frame.width - 170
@@ -665,10 +694,11 @@ final class OverlayView: NSView {
             py = py + (th - 150 - py) * CGFloat(progress)
         }
         if state == "idle" { py += CGFloat(sin(t * 1.8)) * 3 }
-        if state == "listening" { py += CGFloat(sin(t * 6)) * 5 }
-        if state == "thinking" { px += CGFloat(sin(t * 2)) * 4 }
-        if state == "success" || state == "celebrate" { py -= CGFloat(abs(sin(t * 8))) * 14 }
-        if state == "sad" || state == "sleepy" { py += 8 }
+        if isListening { py += CGFloat(sin(t * 6)) * 5 }
+        if isThinking { px += CGFloat(sin(t * 2)) * 4 }
+        if isHappy { py -= CGFloat(abs(sin(t * 8))) * 14 }
+        if isSad { py += 8 }
+        if state == "apologetic" { py += 12 }
 
         let bodyW: CGFloat = 96
         let bodyH: CGFloat = 110
@@ -702,30 +732,34 @@ final class OverlayView: NSView {
         ctx.fillEllipse(in: CGRect(x: x + bodyW - 44, y: y + 30, width: 24, height: 30))
         // eyes
         ctx.setFillColor(NSColor.white.cgColor)
-        let blink = (state == "idle" && sin(t * 1.3) > 0.96) || state == "sleepy"
+        let blink = (state == "idle" && sin(t * 1.3) > 0.96) || isSleepy
         if !blink {
             ctx.fillEllipse(in: CGRect(x: x + 27, y: y + 38, width: 7, height: 8))
             ctx.fillEllipse(in: CGRect(x: x + bodyW - 36, y: y + 38, width: 7, height: 8))
         }
-        // nose + cheeks
+        // nose + cheeks (shy/ apologetic get stronger blush)
         ctx.setFillColor(NSColor.black.cgColor)
         ctx.fillEllipse(in: CGRect(x: px - 5, y: y + 52, width: 10, height: 7))
-        ctx.setFillColor(NSColor(calibratedRed: 1, green: 0.55, blue: 0.62, alpha: 0.8).cgColor)
-        ctx.fillEllipse(in: CGRect(x: x + 10, y: y + 54, width: 14, height: 8))
-        ctx.fillEllipse(in: CGRect(x: x + bodyW - 24, y: y + 54, width: 14, height: 8))
+        let blushAlpha: CGFloat = (isShy || state == "apologetic") ? 1.0 : 0.8
+        ctx.setFillColor(NSColor(calibratedRed: 1, green: 0.55, blue: 0.62, alpha: blushAlpha).cgColor)
+        let blushW: CGFloat = (isShy || state == "apologetic") ? 18 : 14
+        ctx.fillEllipse(in: CGRect(x: x + 8, y: y + 54, width: blushW, height: 8))
+        ctx.fillEllipse(in: CGRect(x: x + bodyW - 8 - blushW, y: y + 54, width: blushW, height: 8))
         // mouth
         ctx.setStrokeColor(NSColor.black.cgColor); ctx.setLineWidth(2)
         ctx.beginPath()
-        if state == "sad" || state == "sleepy" {
+        if isSad {
             ctx.move(to: CGPoint(x: px - 10, y: y + 66)); ctx.addQuadCurve(to: CGPoint(x: px + 10, y: y + 66), control: CGPoint(x: px, y: y + 58))
-        } else if state == "angry" {
+        } else if isAngry {
             ctx.move(to: CGPoint(x: px - 10, y: y + 62)); ctx.addLine(to: CGPoint(x: px + 10, y: y + 66))
+        } else if state == "shy" {
+            ctx.move(to: CGPoint(x: px - 7, y: y + 62)); ctx.addQuadCurve(to: CGPoint(x: px + 7, y: y + 62), control: CGPoint(x: px, y: y + 67))
         } else {
             ctx.move(to: CGPoint(x: px - 10, y: y + 60)); ctx.addQuadCurve(to: CGPoint(x: px + 10, y: y + 60), control: CGPoint(x: px, y: y + 70))
         }
         ctx.strokePath()
         // state props
-        if state == "thinking" || state == "searching" {
+        if isThinking {
             let bx = px + 46; let by = y - 24
             ctx.setFillColor(NSColor.white.withAlphaComponent(0.95).cgColor)
             ctx.setStrokeColor(NSColor.black.withAlphaComponent(0.6).cgColor); ctx.setLineWidth(2)
@@ -735,12 +769,12 @@ final class OverlayView: NSView {
                 ctx.fillEllipse(in: rect); ctx.strokeEllipse(in: rect)
             }
         }
-        if state == "listening" {
+        if isListening {
             ctx.setStrokeColor(NSColor.systemPink.cgColor); ctx.setLineWidth(3)
             let rr = 62 + 6 * sin(t * 6)
             ctx.strokeEllipse(in: CGRect(x: px - rr, y: py - rr, width: rr * 2, height: rr * 2))
         }
-        if state == "ready_for_dictation" || state == "dictation" {
+        if isTyping {
             ctx.setFillColor(NSColor(calibratedWhite: 0.2, alpha: 1).cgColor)
             let kb = CGRect(x: px - 42, y: y + bodyH + 4, width: 84, height: 26)
             ctx.addPath(CGPath(roundedRect: kb, cornerWidth: 6, cornerHeight: 6, transform: nil)); ctx.fillPath()
@@ -749,7 +783,7 @@ final class OverlayView: NSView {
                 ctx.fill(CGRect(x: kb.minX + 8 + CGFloat(col) * 10, y: kb.minY + 5 + CGFloat(row) * 8, width: 6, height: 5))
             } }
         }
-        if state == "angry" || state == "blocked" {
+        if isAngry {
             // little steam puffs
             ctx.setFillColor(NSColor.systemRed.withAlphaComponent(0.65).cgColor)
             for i in 0..<3 {
@@ -758,21 +792,50 @@ final class OverlayView: NSView {
                 ctx.fillEllipse(in: CGRect(x: ox, y: oy, width: 14, height: 10))
             }
         }
-        if state == "question" {
+        if isQuestion {
             ctx.setFillColor(NSColor.systemOrange.cgColor)
             ctx.fillEllipse(in: CGRect(x: px + 50, y: y - 26, width: 28, height: 28))
             let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: 18), .foregroundColor: NSColor.white]
             ("?" as NSString).draw(at: CGPoint(x: px + 58, y: y - 26), withAttributes: attrs)
         }
-        if state == "sad" {
+        if state == "sad" || state == "error" || state == "apologetic" {
             ctx.setFillColor(NSColor.systemBlue.withAlphaComponent(0.75).cgColor)
-            ctx.fillEllipse(in: CGRect(x: px - 18, y: y + 46, width: 5, height: 9))
+            let dropY = y + 46 + CGFloat((sin(t * 3) + 1) * 3)
+            ctx.fillEllipse(in: CGRect(x: px - 18, y: dropY, width: 5, height: 9))
+            if state == "apologetic" {
+                ctx.fillEllipse(in: CGRect(x: px + 38, y: dropY - 4, width: 6, height: 11))
+            }
+        }
+        if state == "error" {
+            ctx.setFillColor(NSColor.systemRed.cgColor)
+            ctx.fillEllipse(in: CGRect(x: px + 48, y: y - 26, width: 28, height: 28))
+            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: 19), .foregroundColor: NSColor.white]
+            ("!" as NSString).draw(at: CGPoint(x: px + 58, y: y - 27), withAttributes: attrs)
+        }
+        if isHappy {
+            // little sparkle star beside the head for found/pointing/arrow/celebrate reactions
+            ctx.setFillColor(NSColor.systemYellow.withAlphaComponent(0.9).cgColor)
+            let cx = px + 56, cy = y - 14, r: CGFloat = 9 + CGFloat(sin(t * 6)) * 1.5
+            ctx.beginPath()
+            for i in 0..<8 {
+                let radius = i % 2 == 0 ? r : r * 0.42
+                let angle = CGFloat(i) * .pi / 4 - .pi / 2
+                let pt = CGPoint(x: cx + radius * cos(angle), y: cy + radius * sin(angle))
+                if i == 0 { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
+            }
+            ctx.closePath(); ctx.fillPath()
+        }
+        if isSleepy {
+            let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.boldSystemFont(ofSize: 15), .foregroundColor: NSColor.systemIndigo.withAlphaComponent(0.8)]
+            let zx = px + 46 + CGFloat(sin(t * 1.5)) * 4
+            ("z" as NSString).draw(at: CGPoint(x: zx, y: y - 20), withAttributes: attrs)
+            ("z" as NSString).draw(at: CGPoint(x: zx + 12, y: y - 34), withAttributes: attrs)
         }
         // bubble
         if let bubble = controller.pandaBubble, !bubble.isEmpty {
             let bx = min(max(24, px - 130), frame.width - 310)
             var by = max(70, y - 88)
-            if state == "question" { by = max(90, y - 120); px = max(120, px) }
+            if isQuestion { by = max(90, y - 120); px = max(120, px) }
             drawCloud(text: bubble, at: CGPoint(x: bx, y: by), ctx: ctx, stroke: NSColor.black.withAlphaComponent(0.75), fill: NSColor.white.withAlphaComponent(0.96))
             if !controller.pandaBubbleOptions.isEmpty {
                 let optionText = controller.pandaBubbleOptions.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "   ")
@@ -816,6 +879,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var view: OverlayView?
     var timer: Timer?
     var listener: NWListener?
+    var voice: PandaVoice?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -842,6 +906,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RunLoop.main.add(timer!, forMode: .common)
         startServer()
         print("panda-helper listening on 127.0.0.1:\(pandaPort)")
+        let voice = PandaVoice(controller: controller)
+        controller.voice = voice
+        self.voice = voice
+        voice.start()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        voice?.stop()
     }
 
     func startServer() {

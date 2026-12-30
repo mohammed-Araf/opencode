@@ -153,8 +153,9 @@ function track(fill, isReached) {
     ]);
 }
 
-// `Section`: its muted label (and the workspace's badge) over its panel, 12 apart.
-function section(dir, labelText, badge, dimmed, bodyNode) {
+// `Section`: its muted label (and the workspace's badge) over its panel, 12 apart, with an
+// optional dashboard action at the end of the header.
+function section(dir, labelText, badge, dimmed, bodyNode, action) {
     const headChildren = [line(dir, labelText, LINE, "text-muted")];
     if (badge != null) {
         headChildren.push(
@@ -163,11 +164,31 @@ function section(dir, labelText, badge, dimmed, bodyNode) {
             ])
         );
     }
-    const head = ui.row({ w: "full", gap: 8, pl: 16, pr: 20, align: "center" }, headChildren);
+    const head =
+        action == null
+            ? ui.row({ w: "full", gap: 8, pl: 16, pr: 20, align: "center" }, headChildren)
+            : ui.row({ w: "full", gap: 8, pl: 16, pr: 20, align: "center", justify: "between" }, [
+                  ui.row({ gap: 8, align: "center", shrink: true, minW: 0 }, headChildren),
+                  action,
+              ]);
     return ui.col({ w: "full", gap: 12, opacity: dimmed ? 0.6 : null }, [
         head,
         ui.col({ w: "full", px: 12 }, [bodyNode]),
     ]);
+}
+
+function dashboardButton(key, label, onPress, variant, size) {
+    if (typeof onPress !== "function") {
+        return null;
+    }
+    return ui.button({
+        key,
+        text: label,
+        icon: "arrow-up-right",
+        variant: variant || "ghost",
+        size: size || "small",
+        onPress,
+    });
 }
 
 function budgetLabelText(I18n, l) {
@@ -371,7 +392,7 @@ function footerRow(I18n, dir, v, onDetails) {
     ]);
 }
 
-function contentNode(I18n, dir, v, nowMs, onSwitch) {
+function contentNode(I18n, dir, v, nowMs, callbacks) {
     const workspace = v.workspace || I18n.T("usage.workspace.fallback");
     const children = [];
 
@@ -406,7 +427,14 @@ function contentNode(I18n, dir, v, nowMs, onSwitch) {
                 ])
             );
         }
-        children.push(section(dir, I18n.T("usage.section.go"), null, false, panel(16, goChildren)));
+        const goAction = dashboardButton(
+            "usage-go-dashboard",
+            I18n.T("usage.action.goDashboard"),
+            callbacks.onGoDashboard
+        );
+        children.push(
+            section(dir, I18n.T("usage.section.go"), null, false, panel(16, goChildren), goAction)
+        );
     }
 
     let budgetsNode;
@@ -426,32 +454,65 @@ function contentNode(I18n, dir, v, nowMs, onSwitch) {
             budgetChildren.push(budgetRow(I18n, dir, r, workspace));
         }
         if (v.action != null) {
-            budgetChildren.push(actionRow(I18n, dir, v.action, onSwitch));
+            budgetChildren.push(actionRow(I18n, dir, v.action, callbacks.onSwitch));
         }
         budgetsNode = panel(16, budgetChildren);
     }
-    children.push(section(dir, I18n.T("usage.section.console"), v.workspace, v.dimmed, budgetsNode));
+    const usageAction = dashboardButton(
+        "usage-console-dashboard",
+        I18n.T("usage.action.usageDashboard"),
+        callbacks.onUsageDashboard
+    );
+    children.push(
+        section(
+            dir,
+            I18n.T("usage.section.console"),
+            v.workspace,
+            v.dimmed,
+            budgetsNode,
+            usageAction
+        )
+    );
 
     return ui.col({ key: "usage-content", w: "full", gap: 16 }, children);
 }
 
-function fallbackNode(I18n, dir, load, onRetry) {
+function fallbackNode(I18n, dir, load, callbacks) {
     if (load.status === "signed-out") {
-        return ui.col({ key: "usage-state", w: "full", px: 12, pb: 12 }, [
+        const stateChildren = [
             message(dir, I18n.T("usage.signedOut.title"), I18n.T("usage.signedOut.body")),
-        ]);
+        ];
+        const action = dashboardButton(
+            "usage-signed-out-dashboard",
+            I18n.T("usage.action.usageDashboard"),
+            callbacks.onUsageDashboard,
+            "neutral",
+            "normal"
+        );
+        if (action != null) {
+            stateChildren.push(ui.row({ w: "full", justify: "end", pr: 4 }, [action]));
+        }
+        return ui.col({ key: "usage-state", w: "full", px: 12, pb: 12, gap: 8 }, stateChildren);
     }
     let inner;
     if (load.status === "failed") {
+        const retry = ui.button({
+            key: "usage-retry",
+            text: I18n.T("usage.retry"),
+            variant: "neutral",
+            size: "normal",
+            onPress: callbacks.onRetry,
+        });
+        const action = dashboardButton(
+            "usage-failed-dashboard",
+            I18n.T("usage.action.usageDashboard"),
+            callbacks.onUsageDashboard,
+            "neutral",
+            "normal"
+        );
         inner = ui.col({ gap: 12, align: "center" }, [
             ui.text(I18n.T("usage.error"), { ...LINE, color: "text-muted", dir }),
-            ui.button({
-                key: "usage-retry",
-                text: I18n.T("usage.retry"),
-                variant: "neutral",
-                size: "normal",
-                onPress: onRetry,
-            }),
+            ui.row({ gap: 8, align: "center" }, action != null ? [retry, action] : [retry]),
         ]);
     } else {
         inner = ui.col({}, [ui.loader({})]);
@@ -461,14 +522,15 @@ function fallbackNode(I18n, dir, load, onRetry) {
 
 view.render = function (I18n, load, model, credits, nowMs, callbacks) {
     const dir = I18n.Direction();
+    const cb = callbacks || {};
     let body;
     let foot = null;
     if (load.status === "ready" || load.status === "refreshing") {
         const v = limits.view(load.info, model, credits);
-        body = contentNode(I18n, dir, v, nowMs, callbacks.onSwitch);
-        foot = footerRow(I18n, dir, v, callbacks.onDetails);
+        body = contentNode(I18n, dir, v, nowMs, cb);
+        foot = footerRow(I18n, dir, v, cb.onDetails);
     } else {
-        body = fallbackNode(I18n, dir, load, callbacks.onRetry);
+        body = fallbackNode(I18n, dir, load, cb);
     }
 
     return ui.col({ w: "full" }, [

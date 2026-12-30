@@ -350,6 +350,15 @@ fn open(ctx: &mut HostCtx<'_>, args: DirectArgs<'_>, done: Completer) -> JsResul
                 s.open_new_browser_tab_for_session(sid_ref, url, target_pane, steal_focus)
             }
         });
+        if scope.is_builtin_mcp() {
+            let detail = crate::browser::agent_cursor::compact_url(url);
+            s.workspace_panes.browser.agent_cursor.note_nav(
+                id,
+                crate::browser::agent_cursor::AgentCursorKind::Navigate,
+                "Open tab",
+                (!detail.is_empty() && detail != "about:blank").then_some(detail.as_str()),
+            );
+        }
         done.complete(Data::String(id.to_string()));
     })
 }
@@ -444,7 +453,8 @@ pub(crate) fn dep_fast_stamp(
 ) -> Option<crate::surfaces::browser::poll_fast::BrowserVersionStamp> {
     let browser = rune::Tracked::untracked(&app.workspace_panes.browser);
     let can_cache = matches!(browser.overlay.state, crate::surfaces::browser::comment::Overlay::Idle)
-        && browser.active_app_reviews.borrow().is_empty();
+        && browser.active_app_reviews.borrow().is_empty()
+        && browser.agent_cursor.is_idle();
     if !can_cache {
         return None;
     }
@@ -469,7 +479,8 @@ pub fn version(app: &App) -> u64 {
     let gh_gen = github_pr::generation();
     let editor_focused = super::super::editors::plugin_focused(app, "browser");
     let can_cache = matches!(browser.overlay.state, crate::surfaces::browser::comment::Overlay::Idle)
-        && browser.active_app_reviews.borrow().is_empty();
+        && browser.active_app_reviews.borrow().is_empty()
+        && browser.agent_cursor.is_idle();
     // Subscribe enclosing `region_with` scopes to `BROWSER_PROMPTS` on both hit and miss paths:
     // `surfaces.rs` renders `ui.browserSurface` inside `memo_with_hash`, which pauses `Tracked` reads.
     let prompts = &crate::surfaces::browser::prompts::BROWSER_PROMPTS;
@@ -537,6 +548,7 @@ pub fn version(app: &App) -> u64 {
     host.focused_tab_id().filter(|&id| !super::embeds::is_embed_tab(app, id)).hash(&mut h);
     host.popup_ime_stamp().hash(&mut h);
     browser.overlay.hash_state(&mut h);
+    browser.agent_cursor.hash_state(&mut h);
     app.kernel
         .slots
         .try_tracked(prompts)

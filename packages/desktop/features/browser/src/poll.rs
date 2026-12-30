@@ -643,6 +643,12 @@ fn poll_browser_inner(app: &mut dyn BrowserRpcHost, now: Instant, frame_clock_bi
         false
     };
     changed |= super::preview::pump_preview_fetches(app);
+    // Expire the visible agent cursor's ripple and presence when their deadlines pass.
+    if app.browser_untracked().agent_cursor.needs_tick(now)
+        && app.browser_mut().agent_cursor.tick(now)
+    {
+        changed = true;
+    }
     changed |= super::cookie_import::pump_cookie_import_with_engine(app, connected, ready);
     // Another browser's icon or the browsers' list, read off this thread, is in.
     if app.browser().app_icons.take_landed() {

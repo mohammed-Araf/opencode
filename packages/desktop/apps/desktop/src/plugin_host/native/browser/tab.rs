@@ -278,6 +278,15 @@ pub(super) fn tab(ctx: &mut HostCtx<'_>, id: u64) -> JsResult<Val> {
         let cap = scope::TabScope::capture(ctx);
         later(ctx, id, "BrowserTab:Navigate", move |s, id, _| {
             cap.mark_tab_driven(s, id);
+            if cap.is_builtin_mcp() {
+                let detail = crate::browser::agent_cursor::compact_url(&url);
+                s.workspace_panes.browser.agent_cursor.note_nav(
+                    id,
+                    crate::browser::agent_cursor::AgentCursorKind::Navigate,
+                    "Navigate",
+                    (!detail.is_empty()).then_some(detail.as_str()),
+                );
+            }
             let agent = cap.driver(s).is_some();
             let owner = s.browser_tab_owner(id).map(|(k, sid)| (k.clone(), sid.to_owned()));
             let resolved = browser_pane::resolve_address(&url);
@@ -304,6 +313,20 @@ pub(super) fn tab(ctx: &mut HostCtx<'_>, id: u64) -> JsResult<Val> {
         method(ctx, obj, name, move |ctx, _| {
             let cap = scope::TabScope::capture(ctx);
             later(ctx, id, "BrowserTab", move |s, id, _| {
+                if cap.is_builtin_mcp() {
+                    let label = match name {
+                        "Back" => "Back",
+                        "Forward" => "Forward",
+                        "Reload" => "Reload",
+                        _ => "Stop",
+                    };
+                    s.workspace_panes.browser.agent_cursor.note_nav(
+                        id,
+                        crate::browser::agent_cursor::AgentCursorKind::Navigate,
+                        label,
+                        None,
+                    );
+                }
                 let is_agent = matches!(cap.driver(s), Some(browser_pane::TabDriver::Agent));
                 let before_takeovers = if is_agent && name != "Stop" {
                     crate::surfaces::browser::rpc::tab_user_takeovers(s, id)
@@ -356,8 +379,17 @@ pub(super) fn tab(ctx: &mut HostCtx<'_>, id: u64) -> JsResult<Val> {
     });
     method(ctx, obj, "Highlight", move |ctx, args| {
         let node = arg_opt_f64(args, 0)?;
+        let scope = scope::TabScope::capture(ctx);
         later(ctx, id, "BrowserTab:Highlight", move |s, id, _| {
             s.workspace_panes.browser.host.highlight_node(id, node.map(|n| n as i64));
+            if scope.is_builtin_mcp() {
+                s.workspace_panes.browser.agent_cursor.note_action(
+                    id,
+                    crate::browser::agent_cursor::AgentCursorKind::Focus,
+                    "Highlight element",
+                    None,
+                );
+            }
         })?;
         Ok(Val::UNDEFINED)
     });
@@ -376,6 +408,9 @@ pub(super) fn tab(ctx: &mut HostCtx<'_>, id: u64) -> JsResult<Val> {
                     s.workspace_panes.browser.host.focus_tab(id);
                 }
             });
+            if scope.is_builtin_mcp() {
+                s.workspace_panes.browser.agent_cursor.note_show(id);
+            }
         })?;
         Ok(Val::UNDEFINED)
     });

@@ -62,6 +62,7 @@ import { ServerAuth } from "./auth"
 import { SpaceStore } from "./space-store"
 import { CorsConfig } from "./cors"
 import { handlers } from "./handlers"
+import { PandaPeerRoutes } from "./handlers/panda-peer"
 import { MachinesFlag } from "./handlers/machine"
 import { authorizationLayer } from "./middleware/authorization"
 import { schemaErrorLayer } from "./middleware/schema-error"
@@ -276,6 +277,7 @@ function makeRoutes(
         HttpRouter.provideRequest(requestServices),
         Layer.merge(defectResponseLayer),
         Layer.merge(RemoteAccess.layer.pipe(Layer.provide(auth))),
+        Layer.merge(PandaPeerRoutes),
         Layer.provideMerge(services),
         // MCP server names are path parameters, and clients name servers longer than find-my-way's default 100 characters.
         Layer.provideMerge(

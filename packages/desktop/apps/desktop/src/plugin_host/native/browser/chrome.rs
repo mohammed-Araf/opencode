@@ -149,6 +149,15 @@ fn open_or_reuse_agent_tab(
             } else {
                 reload_tab(s, reused_id, false, true);
             }
+            {
+                let detail = crate::browser::agent_cursor::compact_url(url);
+                s.workspace_panes.browser.agent_cursor.note_nav(
+                    reused_id,
+                    crate::browser::agent_cursor::AgentCursorKind::Navigate,
+                    "Open tab",
+                    (!detail.is_empty() && url != "about:blank").then_some(detail.as_str()),
+                );
+            }
             crate::surfaces::browser::rpc::note_agent_nav(s, reused_id, before_takeovers);
             return done.complete(map([
                 ("id", Data::String(reused_id.to_string())),
@@ -169,6 +178,15 @@ fn open_or_reuse_agent_tab(
             crate::surfaces::browser::rpc::note_agent_opened_tab(s, id);
             id
         });
+        {
+            let detail = crate::browser::agent_cursor::compact_url(url);
+            s.workspace_panes.browser.agent_cursor.note_nav(
+                id,
+                crate::browser::agent_cursor::AgentCursorKind::Navigate,
+                "Open tab",
+                (!detail.is_empty() && url != "about:blank").then_some(detail.as_str()),
+            );
+        }
         done.complete(map([
             ("id", Data::String(id.to_string())),
             ("reused", Data::Bool(false)),

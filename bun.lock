@@ -54,6 +54,10 @@
         "zod": "catalog:",
       },
     },
+    "packages/claude-compat": {
+      "name": "@opencode/claude-compat",
+      "version": "0.1.0",
+    },
     "packages/cli": {
       "name": "@opencode/cli",
       "version": "2.7.0",
@@ -194,8 +198,11 @@
         "@opencode/ai": "workspace:*",
         "@opencode/codemode": "workspace:*",
         "@opencode/plugin": "workspace:*",
+        "@opencode/plugin-adhd": "workspace:*",
         "@opencode/plugin-browser": "workspace:*",
+        "@opencode/plugin-claude-runtime": "workspace:*",
         "@opencode/plugin-panda": "workspace:*",
+        "@opencode/plugin-panda-peer": "workspace:*",
         "@opencode/pty": "0.6.1",
         "@opencode/schema": "workspace:*",
         "@opencode/util": "workspace:*",
@@ -405,22 +412,12 @@
       "name": "@opencode/panda-core",
       "version": "0.1.0",
     },
-    "packages/plugin-panda": {
-      "name": "@opencode/plugin-panda",
+    "packages/panda-mod-cache-tax": {
+      "name": "@opencode/panda-mod-cache-tax",
       "version": "0.1.0",
-      "dependencies": {
-        "@opencode/plugin": "workspace:*",
-        "@opencode/schema": "workspace:*",
-        "effect": "catalog:",
-      },
-      "devDependencies": {
-        "@tsconfig/bun": "catalog:",
-        "@types/bun": "catalog:",
-        "typescript": "catalog:",
-      },
     },
-    "packages/claude-compat": {
-      "name": "@opencode/claude-compat",
+    "packages/panda-store-catalog": {
+      "name": "@opencode/panda-store-catalog",
       "version": "0.1.0",
     },
     "packages/panda-usage": {
@@ -463,6 +460,20 @@
         "solid-js",
       ],
     },
+    "packages/plugin-adhd": {
+      "name": "@opencode/plugin-adhd",
+      "version": "0.1.0",
+      "dependencies": {
+        "@opencode/plugin": "workspace:*",
+        "@opencode/schema": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/plugin-browser": {
       "name": "@opencode/plugin-browser",
       "version": "2.7.0",
@@ -475,6 +486,52 @@
       "devDependencies": {
         "@tsconfig/bun": "catalog:",
         "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/plugin-claude-runtime": {
+      "name": "@opencode/plugin-claude-runtime",
+      "version": "0.1.0",
+      "dependencies": {
+        "@opencode/panda-usage": "workspace:*",
+        "@opencode/plugin": "workspace:*",
+        "@opencode/schema": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/plugin-panda": {
+      "name": "@opencode/plugin-panda",
+      "version": "0.1.0",
+      "dependencies": {
+        "@opencode/plugin": "workspace:*",
+        "@opencode/schema": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/plugin-panda-peer": {
+      "name": "@opencode/plugin-panda-peer",
+      "version": "0.1.0",
+      "dependencies": {
+        "@opencode/plugin": "workspace:*",
+        "@opencode/schema": "workspace:*",
+        "@opencode/util": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "@types/node": "catalog:",
         "@typescript/native": "catalog:",
         "typescript": "catalog:",
       },
@@ -610,6 +667,7 @@
         "@effect/platform-node": "catalog:",
         "@effect/platform-node-shared": "catalog:",
         "@opencode/core": "workspace:*",
+        "@opencode/plugin-panda-peer": "workspace:*",
         "@opencode/protocol": "workspace:*",
         "@opencode/schema": "workspace:*",
         "@opencode/simulation": "workspace:*",
@@ -1508,6 +1566,8 @@
 
     "@opencode/ai": ["@opencode/ai@workspace:packages/ai"],
 
+    "@opencode/claude-compat": ["@opencode/claude-compat@workspace:packages/claude-compat"],
+
     "@opencode/cli": ["@opencode/cli@workspace:packages/cli"],
 
     "@opencode/cli-rs": ["@opencode/cli-rs@workspace:packages/cli-rs"],
@@ -1542,13 +1602,29 @@
 
     "@opencode/nav-menus": ["@opencode/nav-menus@workspace:packages/nav-menus"],
 
+    "@opencode/panda-core": ["@opencode/panda-core@workspace:packages/panda-core"],
+
+    "@opencode/panda-mod-cache-tax": ["@opencode/panda-mod-cache-tax@workspace:packages/panda-mod-cache-tax"],
+
+    "@opencode/panda-store-catalog": ["@opencode/panda-store-catalog@workspace:packages/panda-store-catalog"],
+
+    "@opencode/panda-usage": ["@opencode/panda-usage@workspace:packages/panda-usage"],
+
     "@opencode/plugin": ["@opencode/plugin@workspace:packages/plugin"],
 
+    "@opencode/plugin-adhd": ["@opencode/plugin-adhd@workspace:packages/plugin-adhd"],
+
     "@opencode/plugin-browser": ["@opencode/plugin-browser@workspace:packages/plugin-browser"],
+
+    "@opencode/plugin-claude-runtime": ["@opencode/plugin-claude-runtime@workspace:packages/plugin-claude-runtime"],
 
     "@opencode/plugin-cloudflare-artifacts": ["@opencode/plugin-cloudflare-artifacts@workspace:packages/plugins/cloudflare-artifacts"],
 
     "@opencode/plugin-figma": ["@opencode/plugin-figma@workspace:packages/plugins/figma"],
+
+    "@opencode/plugin-panda": ["@opencode/plugin-panda@workspace:packages/plugin-panda"],
+
+    "@opencode/plugin-panda-peer": ["@opencode/plugin-panda-peer@workspace:packages/plugin-panda-peer"],
 
     "@opencode/plugin-s3-artifacts": ["@opencode/plugin-s3-artifacts@workspace:packages/plugins/s3-artifacts"],
 

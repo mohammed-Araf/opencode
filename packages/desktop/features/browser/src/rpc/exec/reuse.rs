@@ -32,6 +32,15 @@ pub(super) fn try_reuse_open_tab(
     check_page_guards(app, host_id, "navigate")?;
     super::super::hold::acquire_now(att, app, host_id);
     att.ensure_tab_cdp(app, host_id);
+    {
+        let detail = crate::agent_cursor::compact_url(preview.map_or(target_url, |(url, _)| url.as_str()));
+        app.browser_mut().agent_cursor.note_nav(
+            host_id,
+            crate::agent_cursor::AgentCursorKind::Navigate,
+            "Open tab",
+            (!detail.is_empty() && target_url != "about:blank").then_some(detail.as_str()),
+        );
+    }
 
     if focus {
         if nav::shows_on_request(app, &att.server_key, sid) {

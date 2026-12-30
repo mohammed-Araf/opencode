@@ -2,6 +2,8 @@
 // `UsageLimits.Info`), and what the Usage dialog makes of them (`usage/limits.ts`): budgets
 // ordered by what stops the member first, their notes, the callout, the action and the footer.
 
+const dashboard = require("./dashboard");
+
 const limits = {};
 
 function parseMeter(m) {
@@ -42,12 +44,14 @@ limits.parseInfo = function (raw) {
     }
     const v = raw.workspace == null && raw.data && typeof raw.data === "object" ? raw.data : raw;
     const w = v.workspace;
-    if (!w || typeof w !== "object" || typeof w.usageURL !== "string") {
+    if (!w || typeof w !== "object") {
         return null;
     }
     if (!Array.isArray(v.budgets)) {
         return null;
     }
+    const workspaceId = typeof w.id === "string" && w.id.trim() !== "" ? w.id : null;
+    const links = dashboard.dashboardLinks({ id: workspaceId, usageURL: w.usageURL });
 
     let go = null;
     if (v.go && typeof v.go === "object") {
@@ -107,8 +111,10 @@ limits.parseInfo = function (raw) {
 
     return {
         workspace: {
+            id: workspaceId,
             name: typeof w.name === "string" ? w.name : null,
-            usageUrl: w.usageURL,
+            usageUrl: links.usageUrl,
+            goUrl: links.goUrl,
         },
         go,
         budgets,
@@ -320,8 +326,17 @@ limits.view = function (info, model, credits) {
         footer = { kind: "resets", at: resetsAt };
     }
 
+    const links =
+        info.workspace.usageUrl && info.workspace.goUrl
+            ? { usageUrl: info.workspace.usageUrl, goUrl: info.workspace.goUrl }
+            : dashboard.dashboardLinks({
+                  id: info.workspace.id,
+                  usageURL: info.workspace.usageURL || info.workspace.usageUrl,
+              });
+
     return {
         workspace: info.workspace.name,
+        links,
         callout,
         go: goRows,
         budgets: rows,

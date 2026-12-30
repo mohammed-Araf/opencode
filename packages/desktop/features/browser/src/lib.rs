@@ -14,6 +14,8 @@ pub mod persist;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod activity;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod agent_cursor;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod app_icons;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod audio;
@@ -207,6 +209,8 @@ mod state {
         pub openers: super::openers::TabOpeners,
         /// Floating element-comment spotlight/editor and whole-page note editor (`panel.tsx:1525-1665`).
         pub overlay: super::comment::BrowserOverlay,
+        /// Visible agent cursor overlay (pointer, click ripple, typing and focus ring) over the page.
+        pub agent_cursor: super::agent_cursor::AgentCursor,
         /// True while Site information popover is on View 2 ("Site settings") so Escape steps back.
         pub site_detailed: bool,
         /// Live Shift key state tracked in `home_modifiers` for synchronous Shift+Click checks.

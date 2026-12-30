@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@opencode/panda-store-catalog",
+  "version": "0.1.0",
+  "description": "Community Claude mods catalog for Panda Store: fetches mods.aidojo.si, normalizes entries and permissions, caches locally with TTL, searches/filters/paginates and maps entries to claude-plugin install plans",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./cache": "./src/cache.ts",
+    "./client": "./src/client.ts",
+    "./fallback": "./src/fallback.ts",
+    "./fetch": "./src/fetch.ts",
+    "./install": "./src/install.ts",
+    "./normalize": "./src/normalize.ts",
+    "./paths": "./src/paths.ts",
+    "./query": "./src/query.ts",
+    "./types": "./src/types.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "build:cjs": "bun build src/index.ts --format=cjs --target=node --outfile=dist/panda-store-catalog.cjs"
+  }
+}

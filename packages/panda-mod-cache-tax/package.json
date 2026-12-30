@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@opencode/panda-mod-cache-tax",
+  "version": "0.1.0",
+  "description": "Pure prompt-cache warmth, expiry, token/cost accounting and keepwarm estimation model for the Cache Tax mod",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./format": "./src/format.ts",
+    "./pricing": "./src/pricing.ts",
+    "./timer": "./src/timer.ts",
+    "./tracker": "./src/tracker.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  }
+}

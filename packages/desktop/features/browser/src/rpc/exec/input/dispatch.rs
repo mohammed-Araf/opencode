@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use super::super::{cdp_err_msg, is_detached_ref, op_fail, page_exception};
 use super::{InputState, InputStep, PointResolver, SessionAttachment, push_click_steps};
 use super::super::super::super::host::BrowserRpcHost;
+use crate::agent_cursor::AgentCursorKind;
 
 const DRAG_INTERCEPT_WAIT: Duration = Duration::from_secs(2);
 const CHECK_DRAGGABLE_JS: &str = "function() { return Boolean(this.draggable); }";
@@ -90,6 +91,7 @@ pub(super) fn dispatch_next_step(att: &SessionAttachment, app: &mut dyn BrowserR
     let res: Result<Option<u64>, String> = match &step {
         InputStep::ResolvePoint(target) => match PointResolver::start(att, app, hid, target.clone()) {
             Ok(resolver) => {
+                st.point_measure_only = false;
                 st.point = Some(resolver);
                 return None;
             }
@@ -97,6 +99,7 @@ pub(super) fn dispatch_next_step(att: &SessionAttachment, app: &mut dyn BrowserR
         },
         InputStep::ResolvePointNoScroll(target) => match PointResolver::start_with_scroll(att, app, hid, target.clone(), false) {
             Ok(resolver) => {
+                st.point_measure_only = true;
                 st.point = Some(resolver);
                 return None;
             }
@@ -116,6 +119,17 @@ pub(super) fn dispatch_next_step(att: &SessionAttachment, app: &mut dyn BrowserR
                 params["clickCount"] = json!(click_count);
             }
             let sent = app.browser_mut().host.send_typed_cdp(hid, "Input.dispatchMouseEvent", params, None);
+            if sent.is_ok() {
+                let (px, py) = (x.round() as f32, y.round() as f32);
+                match *kind {
+                    "mouseMoved" => app.browser_mut().agent_cursor.note_move(hid, px, py),
+                    "mousePressed" => {
+                        let label = st.action.label.clone();
+                        app.browser_mut().agent_cursor.note_click(hid, px, py, &label);
+                    }
+                    _ => {}
+                }
+            }
             match *kind {
                 "mousePressed" if sent.is_ok() => st.pressed = Some((x, y, button.clone())),
                 "mouseReleased" => st.pressed = None,
@@ -134,7 +148,28 @@ pub(super) fn dispatch_next_step(att: &SessionAttachment, app: &mut dyn BrowserR
                     _ => {}
                 }
             }
-            app.browser_mut().host.send_typed_cdp(hid, *method, params.clone(), None).map(Some)
+            let sent = app.browser_mut().host.send_typed_cdp(hid, *method, params.clone(), None);
+            if sent.is_ok() {
+                if *method == "Input.dispatchMouseEvent" {
+                    let at = |k: &str| params.get(k).and_then(Value::as_f64);
+                    let (x, y) = (at("x"), at("y"));
+                    match params.get("type").and_then(Value::as_str) {
+                        Some("mouseMoved") => {
+                            if let (Some(x), Some(y)) = (x, y) {
+                                app.browser_mut().agent_cursor.note_move(hid, x.round() as f32, y.round() as f32);
+                            }
+                        }
+                        Some("mousePressed") => {
+                            if let (Some(x), Some(y)) = (x, y) {
+                                let label = st.action.label.clone();
+                                app.browser_mut().agent_cursor.note_click(hid, x.round() as f32, y.round() as f32, &label);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            sent.map(Some)
         }
         InputStep::CheckDraggable => call_fn(app, st, CHECK_DRAGGABLE_JS, None),
         InputStep::SetInterceptDrags(enabled) => {
@@ -170,6 +205,12 @@ pub(super) fn dispatch_next_step(att: &SessionAttachment, app: &mut dyn BrowserR
             let Some((tx, ty)) = st.saved_pos else {
                 return Some(op_fail("Missing drag target coordinates."));
             };
+            if st.action.label == "Drag"
+                && let Some(rect) = st.target_rect
+            {
+                let label = st.action.label.clone();
+                app.browser_mut().agent_cursor.note_target(hid, AgentCursorKind::Pointer, &label, None, rect, true, false);
+            }
             let mut seq = Vec::with_capacity(5);
             if let Some(data) = st.drag_data.take() {
                 for kind in ["dragEnter", "dragOver", "drop"] {
@@ -197,9 +238,21 @@ pub(super) fn dispatch_next_step(att: &SessionAttachment, app: &mut dyn BrowserR
             app.browser_mut().host.send_typed_cdp_in_frame(hid, "DOM.resolveNode", json!({ "backendNodeId": bid }), sid.clone(), fid.clone()).map(Some)
         }
         InputStep::CheckEditable { .. } => call_fn(app, st, CHECK_EDITABLE_JS, None),
-        InputStep::SetStructured { text } => call_fn(app, st, SET_STRUCTURED_JS, Some(json!(text))),
+        InputStep::SetStructured { text } => {
+            let sent = call_fn(app, st, SET_STRUCTURED_JS, Some(json!(text)));
+            if sent.is_ok() {
+                app.browser_mut().agent_cursor.note_typing(hid, text);
+            }
+            sent
+        }
         InputStep::FocusNode((bid, sid, fid)) => app.browser_mut().host.send_typed_cdp_in_frame(hid, "DOM.focus", json!({ "backendNodeId": bid }), sid.clone(), fid.clone()).map(Some),
-        InputStep::InsertText(text) => app.browser_mut().host.send_typed_cdp(hid, "Input.insertText", json!({ "text": text }), None).map(Some),
+        InputStep::InsertText(text) => {
+            let sent = app.browser_mut().host.send_typed_cdp(hid, "Input.insertText", json!({ "text": text }), None);
+            if sent.is_ok() {
+                app.browser_mut().agent_cursor.note_typing(hid, text);
+            }
+            sent.map(Some)
+        }
         InputStep::DispatchKey(spec) => {
             let mut down = json!({ "type": "keyDown", "key": spec.key, "windowsVirtualKeyCode": spec.windows_virtual_key_code, "modifiers": spec.modifiers });
             let mut up = json!({ "type": "keyUp", "key": spec.key, "windowsVirtualKeyCode": spec.windows_virtual_key_code, "modifiers": spec.modifiers });
@@ -214,7 +267,16 @@ pub(super) fn dispatch_next_step(att: &SessionAttachment, app: &mut dyn BrowserR
             st.steps.push_front(InputStep::SendInput { method: "Input.dispatchKeyEvent", params: down });
             return None;
         }
-        InputStep::CallSelect(values) => call_fn(app, st, SELECT_OPTIONS_JS, Some(json!(values))),
+        InputStep::CallSelect(values) => {
+            let sent = call_fn(app, st, SELECT_OPTIONS_JS, Some(json!(values)));
+            if sent.is_ok() {
+                let detail = values.join(", ");
+                app.browser_mut()
+                    .agent_cursor
+                    .note_action(hid, AgentCursorKind::Pointer, "Select", (!detail.is_empty()).then_some(detail.as_str()));
+            }
+            sent
+        }
         InputStep::CallCheckPre { checked, .. } => call_fn(app, st, CHECK_PRE_JS, Some(json!(checked))),
         InputStep::CallCheckPost { .. } => call_fn(app, st, CHECK_POST_JS, None),
         InputStep::ReleaseObject => {
@@ -224,7 +286,11 @@ pub(super) fn dispatch_next_step(att: &SessionAttachment, app: &mut dyn BrowserR
         InputStep::GetViewportCenter => app.browser_mut().host.send_typed_cdp(hid, "Page.getLayoutMetrics", json!({}), None).map(Some),
         InputStep::DispatchWheel { dx, dy } => {
             let (x, y) = st.saved_pos.unwrap_or((400.0, 300.0));
-            app.browser_mut().host.send_typed_cdp(hid, "Input.dispatchMouseEvent", json!({ "type": "mouseWheel", "x": x.round(), "y": y.round(), "deltaX": dx, "deltaY": dy }), None).map(Some)
+            let sent = app.browser_mut().host.send_typed_cdp(hid, "Input.dispatchMouseEvent", json!({ "type": "mouseWheel", "x": x.round(), "y": y.round(), "deltaX": dx, "deltaY": dy }), None);
+            if sent.is_ok() {
+                app.browser_mut().agent_cursor.note_scroll(hid, x.round() as f32, y.round() as f32, *dx, *dy);
+            }
+            sent.map(Some)
         }
     };
     match res {
@@ -237,7 +303,7 @@ pub(super) fn dispatch_next_step(att: &SessionAttachment, app: &mut dyn BrowserR
     }
 }
 
-pub(super) fn handle_step_response(app: &dyn BrowserRpcHost, st: &mut InputState, step: InputStep, resp: Result<Value, Value>) -> Result<(), Outcome> {
+pub(super) fn handle_step_response(app: &mut dyn BrowserRpcHost, st: &mut InputState, step: InputStep, resp: Result<Value, Value>) -> Result<(), Outcome> {
     let val = match resp {
         Ok(v) => v,
         Err(e) => {

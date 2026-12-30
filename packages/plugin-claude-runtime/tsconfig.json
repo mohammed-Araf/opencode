@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@tsconfig/bun/tsconfig.json",
+  "compilerOptions": {
+    "types": ["bun"],
+    "noUnusedLocals": true,
+    "noUncheckedIndexedAccess": false,
+    "resolveJsonModule": true,
+    "paths": {
+      "@opencode/panda-usage": ["../panda-usage/src/index.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

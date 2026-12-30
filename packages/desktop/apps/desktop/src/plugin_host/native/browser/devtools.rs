@@ -260,6 +260,7 @@ pub(super) fn devtools(ctx: &mut HostCtx<'_>, args: DirectArgs<'_>, done: Comple
         s.workspace_panes.browser.host.set_tab_driver(id, driver);
         if is_agent {
             s.mark_browser_tab_unseen(id);
+            s.workspace_panes.browser.agent_cursor.note_cdp(id, &cdp, &params);
         }
         if !is_dialog && s.workspace_panes.browser.host.tab(id).is_some_and(|t| t.prompts.dialog.open().is_some()) {
             return Err(format!(

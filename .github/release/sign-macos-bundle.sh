@@ -63,6 +63,7 @@ if [ "${1:-}" = --sign-desktop ]; then
     desktop_macho_allowlist=$(printf '%s\n' \
       "Contents/MacOS/$app_name" \
       'Contents/Resources/opencode-cli' \
+      'Contents/Resources/panda-helper' \
       'Contents/Frameworks/Squirrel.framework/Versions/A/Squirrel' \
       'Contents/Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt')
   else
@@ -71,6 +72,7 @@ if [ "${1:-}" = --sign-desktop ]; then
       "Contents/MacOS/$app_name" \
       'Contents/MacOS/opencode-desktop' \
       'Contents/Resources/opencode-cli' \
+      'Contents/Resources/panda-helper' \
       'Contents/Frameworks/Squirrel.framework/Versions/A/Squirrel' \
       'Contents/Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt')
   fi

@@ -11,6 +11,7 @@ use rune::time::Instant;
 use serde_json::{Value, json};
 
 use self::dispatch::{dispatch_next_step, handle_step_response, release_saved_obj};
+use crate::agent_cursor::{AgentCursorKind, preview_text};
 use super::super::session::SessionAttachment;
 use super::point::PointResolver;
 use super::{
@@ -46,6 +47,24 @@ pub(super) enum InputStep {
     DispatchWheel { dx: i64, dy: i64 },
 }
 
+pub(super) struct InputAction {
+    pub kind: AgentCursorKind,
+    pub label: String,
+    pub detail: Option<String>,
+    pub focus: bool,
+}
+
+impl InputAction {
+    fn new(kind: AgentCursorKind, label: impl Into<String>, detail: Option<String>, focus: bool) -> Self {
+        Self { kind, label: label.into(), detail, focus }
+    }
+}
+
+fn text_detail(text: &str) -> Option<String> {
+    let preview = preview_text(text);
+    (!preview.is_empty()).then(|| format!("“{preview}”"))
+}
+
 pub(super) struct InputState {
     pub host_id: u64,
     steps: VecDeque<InputStep>,
@@ -62,6 +81,13 @@ pub(super) struct InputState {
     drag_deadline: Option<Instant>,
     /// A button this command pressed and has not released: where, and which.
     pressed: Option<(f64, f64, String)>,
+    /// What the agent is doing, for the visible agent cursor overlay.
+    pub action: InputAction,
+    /// Latest element box resolved for this command, in page CSS pixels.
+    pub target_rect: Option<[f32; 4]>,
+    /// The point resolver is only re-measuring a box (drag destination) and must not move the
+    /// visible agent cursor.
+    pub point_measure_only: bool,
 }
 
 impl InputState {
@@ -130,6 +156,7 @@ fn start_with_ref(
     app: &mut dyn BrowserRpcHost,
     cmd: &Command,
     action: &str,
+    cursor: InputAction,
     build: impl FnOnce(Target, &mut VecDeque<InputStep>) -> Result<(), Outcome>,
 ) -> Result<StepOutcome, Outcome> {
     let host_id = resolve_agent_tab(att, app, cmd, action)?;
@@ -137,26 +164,32 @@ fn start_with_ref(
     let mut steps = VecDeque::new();
     build(bid, &mut steps)?;
     app.browser_mut().host.set_agent_driven(host_id, true);
-    Ok(launch_steps(att, app, host_id, steps))
+    Ok(launch_steps(att, app, host_id, steps, cursor))
 }
 
 fn start_click(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
-    start_with_ref(att, app, cmd, "click", |bid, steps| {
-        let button = cmd.action.get("button").and_then(Value::as_str).unwrap_or("left").to_owned();
+    let button = cmd.action.get("button").and_then(Value::as_str).unwrap_or("left").to_owned();
+    let count = cmd.action.get("count").and_then(Value::as_u64).unwrap_or(1).clamp(1, 2) as u32;
+    let label = match button.as_str() {
+        "right" => "Right click",
+        "middle" => "Middle click",
+        _ if count >= 2 => "Double click",
+        _ => "Click",
+    };
+    start_with_ref(att, app, cmd, "click", InputAction::new(AgentCursorKind::Pointer, label, None, true), |bid, steps| {
         #[cfg(target_os = "linux")]
         if button == "middle" {
             return Err(op_fail(
                 "Middle-click can paste the system selection on Linux. Use fill to enter text and evaluate to read page text.",
             ));
         }
-        let count = cmd.action.get("count").and_then(Value::as_u64).unwrap_or(1).clamp(1, 2) as u32;
         push_click_steps(steps, bid, button, count, parse_modifiers(cmd.action.get("modifiers")));
         Ok(())
     })
 }
 
 fn start_hover(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
-    start_with_ref(att, app, cmd, "hover", |bid, steps| {
+    start_with_ref(att, app, cmd, "hover", InputAction::new(AgentCursorKind::Pointer, "Hover", None, true), |bid, steps| {
         steps.push_back(InputStep::ResolvePoint(bid));
         steps.push_back(InputStep::DispatchMouse { kind: "mouseMoved", button: "none".into(), click_count: 0, modifiers: 0 });
         Ok(())
@@ -183,19 +216,20 @@ fn start_drag(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &C
         InputStep::WaitDragData,
         InputStep::ExpandFinishDrag,
     ]);
-    Ok(launch_steps(att, app, host_id, steps))
+    Ok(launch_steps(att, app, host_id, steps, InputAction::new(AgentCursorKind::Pointer, "Drag", None, true)))
 }
 
 fn start_fill(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
-    start_with_ref(att, app, cmd, "fill", |bid, steps| {
-        let text = require_str_arg(cmd, "text", "Missing text.")?;
+    let text = require_str_arg(cmd, "text", "Missing text.")?;
+    let detail = text_detail(text);
+    start_with_ref(att, app, cmd, "fill", InputAction::new(AgentCursorKind::Typing, "Fill", detail, true), |bid, steps| {
         push_fill_steps(steps, bid, text.to_owned());
         Ok(())
     })
 }
 
 fn start_select(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
-    start_with_ref(att, app, cmd, "select", |bid, steps| {
+    start_with_ref(att, app, cmd, "select", InputAction::new(AgentCursorKind::Pointer, "Select", None, true), |bid, steps| {
         let values = str_array(cmd.action.get("values"));
         if values.is_empty() {
             return Err(op_fail("browser.select requires values."));
@@ -206,12 +240,13 @@ fn start_select(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: 
 }
 
 fn start_check(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
-    start_with_ref(att, app, cmd, "check", |bid, steps| {
-        let checked = cmd
-            .action
-            .get("checked")
-            .and_then(Value::as_bool)
-            .ok_or_else(|| op_fail("Missing checked boolean."))?;
+    let checked = cmd
+        .action
+        .get("checked")
+        .and_then(Value::as_bool)
+        .ok_or_else(|| op_fail("Missing checked boolean."))?;
+    let label = if checked { "Check" } else { "Uncheck" };
+    start_with_ref(att, app, cmd, "check", InputAction::new(AgentCursorKind::Pointer, label, None, true), |bid, steps| {
         push_check_steps(steps, bid, checked);
         Ok(())
     })
@@ -236,11 +271,13 @@ fn start_fill_form(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cm
         }
     }
     app.browser_mut().host.set_agent_driven(host_id, true);
+    let cursor = InputAction::new(AgentCursorKind::Typing, "Fill form", None, true);
     if steps.is_empty() {
+        app.browser_mut().agent_cursor.note_action(host_id, cursor.kind, &cursor.label, cursor.detail.as_deref());
         let tab = att.wire_tab(app, host_id).ok_or_else(|| op_fail("Tab unavailable."))?;
         return Ok(StepOutcome::Done(Outcome::ok(serde_json::to_value(tab).unwrap_or(Value::Null), Vec::new())));
     }
-    Ok(launch_steps(att, app, host_id, steps))
+    Ok(launch_steps(att, app, host_id, steps, cursor))
 }
 
 fn start_press(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
@@ -248,7 +285,8 @@ fn start_press(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &
     let raw_key = require_str_arg(cmd, "key", "Missing key.")?;
     let spec = parse_key_chord(raw_key).map_err(op_fail)?;
     app.browser_mut().host.set_agent_driven(host_id, true);
-    Ok(launch_steps(att, app, host_id, VecDeque::from([InputStep::DispatchKey(spec)])))
+    let cursor = InputAction::new(AgentCursorKind::Action, format!("Press {}", raw_key.trim()), None, false);
+    Ok(launch_steps(att, app, host_id, VecDeque::from([InputStep::DispatchKey(spec)]), cursor))
 }
 
 fn start_scroll(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
@@ -256,7 +294,7 @@ fn start_scroll(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: 
     let dx = cmd.action.get("deltaX").and_then(Value::as_i64).unwrap_or(0).clamp(-10_000, 10_000);
     let dy = cmd.action.get("deltaY").and_then(Value::as_i64).unwrap_or(0).clamp(-10_000, 10_000);
     app.browser_mut().host.set_agent_driven(host_id, true);
-    Ok(launch_steps(att, app, host_id, VecDeque::from([InputStep::GetViewportCenter, InputStep::DispatchWheel { dx, dy }])))
+    Ok(launch_steps(att, app, host_id, VecDeque::from([InputStep::GetViewportCenter, InputStep::DispatchWheel { dx, dy }]), InputAction::new(AgentCursorKind::Pointer, "Scroll", None, false)))
 }
 
 fn push_click_steps(steps: &mut VecDeque<InputStep>, bid: Target, button: String, count: u32, modifiers: u32) {
@@ -269,22 +307,34 @@ fn push_click_steps(steps: &mut VecDeque<InputStep>, bid: Target, button: String
 }
 
 fn push_fill_steps(steps: &mut VecDeque<InputStep>, bid: Target, text: String) {
+    steps.push_back(InputStep::ResolvePoint(bid.clone()));
     steps.push_back(InputStep::ResolveNode(bid.clone()));
     steps.push_back(InputStep::CheckEditable { bid, text });
 }
 
 fn push_select_steps(steps: &mut VecDeque<InputStep>, bid: Target, values: Vec<String>) {
+    steps.push_back(InputStep::ResolvePoint(bid.clone()));
     steps.push_back(InputStep::ResolveNode(bid));
     steps.push_back(InputStep::CallSelect(values));
     steps.push_back(InputStep::ReleaseObject);
 }
 
 fn push_check_steps(steps: &mut VecDeque<InputStep>, bid: Target, checked: bool) {
+    steps.push_back(InputStep::ResolvePoint(bid.clone()));
     steps.push_back(InputStep::ResolveNode(bid.clone()));
     steps.push_back(InputStep::CallCheckPre { bid, checked });
 }
 
-fn launch_steps(att: &SessionAttachment, app: &mut dyn BrowserRpcHost, host_id: u64, steps: VecDeque<InputStep>) -> StepOutcome {
+fn launch_steps(
+    att: &SessionAttachment,
+    app: &mut dyn BrowserRpcHost,
+    host_id: u64,
+    steps: VecDeque<InputStep>,
+    action: InputAction,
+) -> StepOutcome {
+    app.browser_mut()
+        .agent_cursor
+        .note_action(host_id, action.kind, &action.label, action.detail.as_deref());
     let mut state = InputState {
         host_id,
         steps,
@@ -300,6 +350,9 @@ fn launch_steps(att: &SessionAttachment, app: &mut dyn BrowserRpcHost, host_id: 
         drag_data: None,
         drag_deadline: None,
         pressed: None,
+        action,
+        target_rect: None,
+        point_measure_only: false,
     };
     if let Some(err) = dispatch_next_step(att, app, &mut state, Instant::now()) {
         state.cancel_cleanup(app);
@@ -315,7 +368,27 @@ pub(super) fn step_input(att: &SessionAttachment, app: &mut dyn BrowserRpcHost, 
                 st.point = Some(resolver);
                 return None;
             }
-            Some(Ok(pt)) => st.saved_pos = Some(pt),
+            Some(Ok(pt)) => {
+                let (rx, ry, rw, rh) = resolver.rect();
+                let rect = [rx as f32, ry as f32, rw as f32, rh as f32];
+                let measure_only = st.point_measure_only;
+                st.point_measure_only = false;
+                st.saved_pos = Some(pt);
+                if rw > 0.0 && rh > 0.0 {
+                    st.target_rect = Some(rect);
+                    if !measure_only {
+                        app.browser_mut().agent_cursor.note_target(
+                            st.host_id,
+                            st.action.kind,
+                            &st.action.label,
+                            st.action.detail.as_deref(),
+                            rect,
+                            st.action.focus,
+                            false,
+                        );
+                    }
+                }
+            }
             Some(Err(outcome)) => {
                 st.cancel_cleanup(app);
                 return Some(outcome);
