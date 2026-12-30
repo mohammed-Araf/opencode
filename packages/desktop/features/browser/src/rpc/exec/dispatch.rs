@@ -78,6 +78,12 @@ pub(in super::super) fn start_command(
     let _ = att.sync_tabs(app);
     let policy = wake::classify_command(&cmd);
     let target_hid = cmd.tab_id().and_then(|wid| att.resolve_tab(app, wid).ok());
+    // Custom fork: every agent action on a tab reveals it to the person (and selects its tab).
+    // Only tabs.list has no tab id, and closing the tab it is about to remove must not flash it open.
+    let action_type = cmd.action_type().unwrap_or_default();
+    if target_hid.is_some() && !matches!(action_type, "tabs.focus" | "tabs.close") {
+        let _ = nav::exec_tabs_focus(att, app, &cmd);
+    }
     let (residency, unconfirmed_engine_tab) = target_hid
         .and_then(|hid| {
             app.browser().host.tab(hid).map(|t| {

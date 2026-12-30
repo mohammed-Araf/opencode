@@ -309,6 +309,21 @@ const layer = Layer.effect(
             byProvider.get(providerID)?.forEach((model, id, models) => {
               if (isFree(model)) models.delete(id)
             })
+        // Custom fork: give the OpenCode Go DeepSeek Flash model a built-in `off` variant that disables
+        // reasoning entirely (`reasoningEffort: "none"`) so it can be chosen from the model picker.
+        byProvider.forEach((models, providerID) => {
+          if (providerID !== "opencode-go") return
+          const id = Model.ID.make("deepseek-v4.1-flash")
+          const model = models.get(id)
+          if (!model || model.variants.some((variant) => variant.id === "off")) return
+          models.set(id, {
+            ...model,
+            variants: [
+              ...model.variants,
+              { id: Model.VariantID.make("off"), settings: { reasoningEffort: "none" } },
+            ],
+          })
+        })
         // A model's speeds ("gpt-5.5-fast") are offered only while the model is: whatever disabled or removed the
         // model, such as a workspace's settings, did not name its speeds.
         byProvider.forEach((models) =>

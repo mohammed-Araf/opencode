@@ -18,6 +18,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Workspace = ctx.GetService("Workspace");
     const Diff = ctx.GetService("Diff");
     const Contracts = ctx.GetService("Contracts");
+    const Server = ctx.GetService("Server");
     const env = {
         I18n,
         Layout,
@@ -151,6 +152,60 @@ module.exports = plugin.defineWindow((ctx) => {
             }
             return out;
         },
+    });
+
+    // Custom fork: follow the active session's read/write/edit/patch tools in the right panel.
+    // The file opens in a kept tab and the file tree reveals + highlights it (Workspace.OpenFile).
+    const toolNames = new Map();
+    function toolKey(data) {
+        return `${data && data.sessionID ? data.sessionID : ""}:${data && data.id ? data.id : ""}`;
+    }
+    function patchPaths(text) {
+        const out = [];
+        if (typeof text !== "string") return out;
+        for (const line of text.split(/\r?\n/)) {
+            const match = /^\*\*\* (?:Add File|Update File|Move to): (.+)$/.exec(line);
+            if (match && match[1]) out.push(match[1].trim());
+        }
+        return out;
+    }
+    function followTool(name, input) {
+        if (typeof name !== "string" || input == null || typeof input !== "object") return;
+        const routed = Sessions.Routed();
+        if (routed == null) return;
+        const sid = routed.id;
+        const dir = routed.directory;
+        if (!dir) return;
+        const paths = [];
+        if (name === "read" || name === "write" || name === "edit") {
+            if (typeof input.path === "string") paths.push(input.path);
+        } else if (name === "patch") {
+            paths.push(...patchPaths(input.patchText));
+        }
+        if (paths.length === 0) return;
+        for (const raw of paths) {
+            const rel = Workspace.Relative(raw, dir);
+            if (rel == null) continue;
+            Workspace.OpenFile(sid, rel, { preview: false });
+        }
+    }
+    Server.OnEvent("session.tool.input.started", { server: "*" }).Connect((event) => {
+        const data = event && event.data;
+        if (data == null || typeof data !== "object") return;
+        toolNames.set(toolKey(data), data.name);
+        if (toolNames.size > 512) {
+            const first = toolNames.keys().next().value;
+            toolNames.delete(first);
+        }
+    });
+    Server.OnEvent("session.tool.called", { server: "*" }).Connect((event) => {
+        const data = event && event.data;
+        if (data == null || typeof data !== "object") return;
+        const routed = Sessions.Routed();
+        if (routed == null || data.sessionID !== routed.id) return;
+        const name = toolNames.get(toolKey(data));
+        toolNames.delete(toolKey(data));
+        followTool(name, data.input);
     });
 
     // The + menu's and New tab's Open file row (order 30): offered for every session, with or

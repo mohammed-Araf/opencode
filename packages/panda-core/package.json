@@ -1,0 +1,11 @@
+{
+  "name": "@opencode/panda-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./scene": "./src/scene.ts",
+    "./timers": "./src/timers.ts",
+    "./reactions": "./src/reactions.ts"
+  }
+}

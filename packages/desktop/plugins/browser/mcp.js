@@ -68,11 +68,16 @@ mcp.create = function (ctx, Browser, Layout) {
     }
 
     // The page `args.tabID` names, else the session's: a missing one raises the tool's error.
-    function target(args, sid) {
+    // Custom fork: reveal the tab the agent is working on (select it without stealing keyboard focus)
+    // so the person can watch the browser action instead of having to switch tabs manually.
+    function target(args, sid, show = true) {
         const wanted = args.tabID;
         const tab = wanted != null ? Browser.Get(String(wanted)) : Browser.Active(sid);
         if (tab == null) {
             throw new Error(wanted != null ? `No browser tab with tabID ${wanted}` : "No open browser tab");
+        }
+        if (show) {
+            tab.Show({ sessionId: sid, background: true });
         }
         return tab;
     }
@@ -252,6 +257,7 @@ mcp.create = function (ctx, Browser, Layout) {
                 throw new Error(UNSUPPORTED);
             }
             const { tab, reused, beforeUrl, beforeRejected } = opened;
+            tab.Show({ sessionId: sid, background: true });
             if (reused) {
                 await waitEngine(null);
                 await waitLoad(tab, beforeUrl, beforeRejected, 12);
@@ -275,6 +281,7 @@ mcp.create = function (ctx, Browser, Layout) {
         if (tab == null) {
             throw new Error(UNSUPPORTED);
         }
+        tab.Show({ sessionId: sid, background: true });
         await waitEngine(tab);
         if (normalized !== "about:blank") {
             await waitLoad(tab, "", 0);
@@ -303,6 +310,7 @@ mcp.create = function (ctx, Browser, Layout) {
             if (opened == null) {
                 throw new Error(UNSUPPORTED);
             }
+            opened.Show({ sessionId: sid, background: true });
             await waitEngine(opened);
             if (normalized !== "about:blank") {
                 await waitLoad(opened, "", 0);
@@ -340,7 +348,7 @@ mcp.create = function (ctx, Browser, Layout) {
     });
 
     handle("browser_close", (args, sid) => {
-        const tab = target(args, sid);
+        const tab = target(args, sid, false);
         tab.Close();
         return { closedTabID: id(tab) };
     });

@@ -351,7 +351,7 @@ pub(super) fn shows_on_request(app: &dyn BrowserRpcHost, server: &opencode_kit::
     *server == *app.active_server() && (app.routed_session().is_some_and(|(r, id)| r == server && id == sid) || !app.browser_panel_shows(server, sid))
 }
 
-fn exec_tabs_focus(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
+pub(super) fn exec_tabs_focus(att: &mut SessionAttachment, app: &mut dyn BrowserRpcHost, cmd: &Command) -> Result<StepOutcome, Outcome> {
     let (wire_id, host_id) = resolve_tab_id(att, app, cmd)?;
     app.browser_mut().host.set_agent_driven(host_id, true);
     if att.server_key == *app.active_server() { app.browser_mut().host.focus_tab(host_id); }
