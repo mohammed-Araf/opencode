@@ -194,6 +194,7 @@
         "@opencode/codemode": "workspace:*",
         "@opencode/plugin": "workspace:*",
         "@opencode/plugin-browser": "workspace:*",
+        "@opencode/plugin-panda": "workspace:*",
         "@opencode/pty": "0.6.1",
         "@opencode/schema": "workspace:*",
         "@opencode/util": "workspace:*",
@@ -396,6 +397,24 @@
         "@types/bun": "catalog:",
         "@typescript/native": "catalog:",
         "happy-dom": "20.11.1",
+        "typescript": "catalog:",
+      },
+    },
+    "packages/panda-core": {
+      "name": "@opencode/panda-core",
+      "version": "0.1.0",
+    },
+    "packages/plugin-panda": {
+      "name": "@opencode/plugin-panda",
+      "version": "0.1.0",
+      "dependencies": {
+        "@opencode/plugin": "workspace:*",
+        "@opencode/schema": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
         "typescript": "catalog:",
       },
     },

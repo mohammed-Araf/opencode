@@ -166,7 +166,8 @@
     "mime-types": "3.0.2",
     "undici": "8.12.3",
     "which": "6.0.1",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@opencode/plugin-panda": "workspace:*"
   },
   "optionalDependencies": {
     "@number0/iroh": "1.2.0"
