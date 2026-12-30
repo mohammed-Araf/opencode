@@ -418,6 +418,10 @@
         "typescript": "catalog:",
       },
     },
+    "packages/claude-compat": {
+      "name": "@opencode/claude-compat",
+      "version": "0.1.0",
+    },
     "packages/plugin": {
       "name": "@opencode/plugin",
       "version": "2.7.0",
